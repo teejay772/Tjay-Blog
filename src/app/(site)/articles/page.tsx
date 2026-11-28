@@ -38,9 +38,6 @@ export default async function ArticlesPage() {
       <h1 className="mt-3 font-serif text-4xl tracking-tight text-[var(--navy)] sm:text-6xl">
         Articles
       </h1>
-      <p className="mt-4 max-w-2xl font-serif text-xl leading-normal text-muted-foreground">
-        Newest first. Each piece is a test of a claim, not a recap of a trend.
-      </p>
 
       <form action="/search" role="search" className="articles-search">
         <label htmlFor="articles-q">Search titles, summaries and full text</label>
