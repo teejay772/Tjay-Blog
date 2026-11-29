@@ -61,6 +61,7 @@ export default async function EditPostPage({
           citation: post.citation,
           atAGlance: post.atAGlance,
           abstract: post.abstract,
+          shortAnswer: post.shortAnswer ?? null,
           references: post.references,
           evidenceLadder: post.evidenceLadder,
         }}

@@ -381,6 +381,7 @@ export async function savePost(
     citation: input.citation,
     atAGlance: input.atAGlance === undefined ? existing?.atAGlance : input.atAGlance,
     abstract: input.abstract === undefined ? existing?.abstract : input.abstract,
+    shortAnswer: input.shortAnswer === undefined ? existing?.shortAnswer : input.shortAnswer,
     references: input.references === undefined ? existing?.references : input.references,
     evidenceLadder: input.evidenceLadder === undefined ? existing?.evidenceLadder : input.evidenceLadder,
     readingTime: readingTimeFrom(input.content),

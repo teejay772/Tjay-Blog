@@ -1,4 +1,5 @@
 import "server-only";
+import { mergeShortAnswer, splitShortAnswer } from "@/lib/short-answer";
 
 import type {
   HomeSettings,
@@ -69,7 +70,7 @@ function articleMetaFromRow(row: Row): PostMeta {
     articlePdf: row.article_pdf === null || row.article_pdf === undefined ? null : String(row.article_pdf),
     citation: row.citation ? String(row.citation) : undefined,
     atAGlance: asJson<PostMeta["atAGlance"]>(row.at_a_glance, null),
-    abstract: asJson<PostMeta["abstract"]>(row.abstract, null),
+    ...splitShortAnswer(asJson<PostMeta["abstract"]>(row.abstract, null)),
     references: asJson<PostMeta["references"]>(row.references_json, undefined),
     evidenceLadder: asJson<PostMeta["evidenceLadder"]>(row.evidence_ladder, null),
   };
@@ -384,6 +385,7 @@ export async function savePost(
     citation: input.citation,
     atAGlance: input.atAGlance === undefined ? existing?.atAGlance : input.atAGlance,
     abstract: input.abstract === undefined ? existing?.abstract : input.abstract,
+    shortAnswer: input.shortAnswer === undefined ? existing?.shortAnswer : input.shortAnswer,
     references: input.references === undefined ? existing?.references : input.references,
     evidenceLadder:
       input.evidenceLadder === undefined ? existing?.evidenceLadder : input.evidenceLadder,
@@ -409,7 +411,7 @@ export async function savePost(
       ${meta.articleCode ?? null}, ${meta.articleType ?? null}, ${meta.sequence ?? null},
       ${meta.articlePdf ?? null}, ${meta.citation ?? null},
       ${JSON.stringify(meta.atAGlance ?? null)}::jsonb,
-      ${JSON.stringify(meta.abstract ?? null)}::jsonb,
+      ${JSON.stringify(mergeShortAnswer(meta.abstract, meta.shortAnswer))}::jsonb,
       ${JSON.stringify(meta.references ?? null)}::jsonb,
       ${JSON.stringify(meta.evidenceLadder ?? null)}::jsonb
     )

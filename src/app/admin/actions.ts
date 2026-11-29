@@ -71,6 +71,7 @@ const postSchema = z.object({
     afterHeading: z.string().max(300).optional(),
   }).nullable().optional(),
   abstract: z.array(z.object({ label: z.string().trim().min(1).max(160), text: z.string().trim().min(1).max(3000) })).max(6).nullable().optional(),
+  shortAnswer: z.string().trim().max(400, "Keep the short answer under 400 characters").nullable().optional(),
   references: z.array(z.object({ id: z.number().int().positive(), title: z.string().trim().min(1), detail: z.string(), url: z.union([z.literal(""), z.string().url().regex(/^https?:\/\//)]) })).max(100).optional(),
 });
 
@@ -120,6 +121,9 @@ export async function savePostAction(formData: FormData) {
     citation: formData.get("citation") || undefined,
     atAGlance: formJson(formData, "atAGlance"),
     abstract: formJson(formData, "abstract"),
+    shortAnswer: formData.has("shortAnswer")
+      ? String(formData.get("shortAnswer") ?? "").trim() || null
+      : undefined,
     references: formJson(formData, "references"),
     evidenceLadder: formJson(formData, "evidenceLadder"),
   });

@@ -50,6 +50,7 @@ type EditorPost = Pick<
   | "citation"
   | "atAGlance"
   | "abstract"
+  | "shortAnswer"
   | "references"
   | "evidenceLadder"
 > & {
@@ -651,6 +652,22 @@ export function PostEditor({
               className="min-h-24"
               required
             />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="shortAnswer">Short answer (Articles page)</Label>
+            <Textarea
+              id="shortAnswer"
+              name="shortAnswer"
+              defaultValue={post.shortAnswer ?? ""}
+              maxLength={400}
+              className="min-h-24"
+              placeholder="Two sentences that fit two lines."
+            />
+            <p className="text-xs leading-5 text-muted-foreground">
+              Shown under the title on the Articles page. Keep it to two sentences, about 180
+              characters, so every row stays the same height. Left blank, the page uses the first
+              two sentences of &ldquo;What this means for you&rdquo;.
+            </p>
           </div>
           <div className="space-y-2">
             <Label>Cover image</Label>

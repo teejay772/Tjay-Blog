@@ -71,6 +71,8 @@ export type PostMeta = {
   citation?: string;
   atAGlance?: AtAGlance | null;
   abstract?: AbstractSection[] | null;
+  /** Two-sentence answer shown on the Articles page; stored inside `abstract`. */
+  shortAnswer?: string | null;
   references?: Citation[];
   evidenceLadder?: EvidenceLadder | null;
 };

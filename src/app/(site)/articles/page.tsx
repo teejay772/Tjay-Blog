@@ -22,10 +22,17 @@ function shortDate(iso: string | null) {
   }).format(new Date(iso));
 }
 
-/** The article's own conclusion: the "What this means for you" part of At a glance. */
+/**
+ * The article's short answer: the one written for this page in the admin, or
+ * else the first two sentences of "What this means for you" in At a glance.
+ */
 function shortAnswer(post: Post) {
+  if (post.shortAnswer?.trim()) return post.shortAnswer.trim();
   const section = post.abstract?.find((item) => /means for you/i.test(item.label));
-  return section?.text?.trim() || null;
+  const text = section?.text?.trim();
+  if (!text) return null;
+  const sentences = text.match(/[^.!?]+[.!?]+(?:\s+|$)/g) ?? [text];
+  return sentences.slice(0, 2).join("").trim();
 }
 
 /**
