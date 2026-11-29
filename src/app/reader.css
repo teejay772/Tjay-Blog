@@ -139,3 +139,23 @@
 .journal-site .action-link { color: var(--action); }
 .journal-site .action-link:hover { color: var(--action-hover); }
 .journal-site :is(.subscribe-submit, .article-share, .action-button):focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+
+/* ---------- Issue covers on the issue page and home page: one geometry for every issue ---------- */
+/* Every cover shows its photo whole in a 4:3 pane with the caption in a strip beneath it,
+   the layout the November cover already uses so its scale bar is never cropped.
+   Earlier issues used a fixed 140px band with the caption over the photo, which made
+   the October and November covers different heights. */
+.issue-cover-standard .cover-art:not(.cover-art-creatine) { height: auto; align-items: stretch; }
+.issue-cover-standard .cover-art:not(.cover-art-creatine) .cover-photo { display: block; background: #1b2a55; }
+.issue-cover-standard .cover-art:not(.cover-art-creatine) .cover-photo > img {
+  position: static !important; display: block; width: 100% !important; height: auto !important;
+  aspect-ratio: 1536 / 1147; object-fit: cover;
+}
+.issue-cover-standard .cover-art:not(.cover-art-creatine) .cover-caption {
+  position: static; display: block; width: 100%; max-width: none; color: #fff; background: #1b2a55;
+  text-shadow: none; padding: 7px 10px; font-weight: 600; line-height: 1.4; letter-spacing: .1em;
+}
+/* Same caption strip height on every cover, whether its credit takes one line or two. */
+.issue-cover-standard .cover-art .cover-caption { box-sizing: border-box; min-height: 30px; display: flex; align-items: center; }
+/* Each article title on the cover reserves two lines, so a long title does not make one cover taller. */
+.issue-cover-standard .cover-articles p { min-height: 2lh; }
