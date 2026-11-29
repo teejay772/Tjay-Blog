@@ -1,13 +1,12 @@
 import type { MetadataRoute } from "next";
 import { articleIssueId, issuePath } from "@/lib/issues";
-import type { Issue, PostMeta, Topic } from "@/lib/types";
+import type { Issue, PostMeta } from "@/lib/types";
 
 /** Fixed public pages. Redirects, forms and the editor desk are left out. */
 export const STATIC_SITEMAP_PATHS = [
   "/",
   "/issues",
   "/articles",
-  "/topics",
   "/about",
   "/newsletter",
   "/editorial-standards",
@@ -21,12 +20,14 @@ export function staticSitemapEntries(base: string): MetadataRoute.Sitemap {
   }));
 }
 
-/** Published articles, published issues, and topics that have an article. */
+/**
+ * Published articles and published issues. Topics are a filter on the
+ * Articles page (/articles?topic=…), so they have no sitemap entries.
+ */
 export function contentSitemapEntries(
   base: string,
   posts: PostMeta[],
   issues: Issue[],
-  topics: Topic[],
 ): MetadataRoute.Sitemap {
   const entries: MetadataRoute.Sitemap = [];
   const published = posts.filter(
@@ -50,11 +51,6 @@ export function contentSitemapEntries(
       url: `${base}${issuePath(issue)}`,
       ...(updated ? { lastModified: new Date(updated) } : {}),
     });
-  }
-
-  const usedTopics = new Set(published.map((post) => post.topic));
-  for (const topic of topics.filter((item) => usedTopics.has(item.slug))) {
-    entries.push({ url: `${base}/topics/${topic.slug}` });
   }
 
   return entries;

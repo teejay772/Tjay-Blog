@@ -45,7 +45,7 @@ export async function ArticleCard({
       ) : null}
       <div className={featured ? "lg:col-span-5" : ""}>
         <Kicker>
-          <Link href={`/topics/${post.topic}`}>{topic?.name ?? post.topic}</Link>
+          <Link href={`/articles?topic=${post.topic}`}>{topic?.name ?? post.topic}</Link>
         </Kicker>
         <h2
           className={cn(

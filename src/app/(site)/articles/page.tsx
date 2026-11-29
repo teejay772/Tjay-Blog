@@ -50,7 +50,12 @@ function pictureFor(post: Post, issues: PublishedIssue[]) {
   return lead?.id === post.id ? issueCoverImage(issue) : null;
 }
 
-export default async function ArticlesPage() {
+export default async function ArticlesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ topic?: string | string[] }>;
+}) {
+  const { topic: requestedTopic } = await searchParams;
   const [unsorted, topics, issues] = await Promise.all([
     listPublishedPosts(),
     listTopics(),
@@ -68,6 +73,9 @@ export default async function ArticlesPage() {
       count: posts.filter((post) => post.topic === topic.slug).length,
     }))
     .filter((topic) => topic.count > 0);
+  // A topic chip filters this same list (/articles?topic=peptides); an unknown topic shows everything.
+  const activeTopic = usedTopics.find((topic) => topic.slug === requestedTopic);
+  const shown = activeTopic ? posts.filter((post) => post.topic === activeTopic.slug) : posts;
 
   return (
     <Container className="articles-index py-12 sm:py-16">
@@ -78,11 +86,16 @@ export default async function ArticlesPage() {
 
       <div className="articles-toolbar">
         <nav aria-label="Topics" className="articles-chips">
-          <Link href="/articles" aria-current="page">
+          <Link href="/articles" scroll={false} aria-current={activeTopic ? undefined : "page"}>
             All <span>{posts.length}</span>
           </Link>
           {usedTopics.map((topic) => (
-            <Link key={topic.slug} href={`/topics/${topic.slug}`}>
+            <Link
+              key={topic.slug}
+              href={`/articles?topic=${topic.slug}`}
+              scroll={false}
+              aria-current={activeTopic?.slug === topic.slug ? "page" : undefined}
+            >
               {topic.name} <span>{topic.count}</span>
             </Link>
           ))}
@@ -98,11 +111,11 @@ export default async function ArticlesPage() {
 
       <div className="articles-rule" />
 
-      {posts.length === 0 ? (
+      {shown.length === 0 ? (
         <p className="mt-12 text-muted-foreground">No published pieces yet.</p>
       ) : (
         <ol className="articles-answers">
-          {posts.map((post) => {
+          {shown.map((post) => {
             const answer = shortAnswer(post);
             const picture = pictureFor(post, issues);
             const referenceCount =
