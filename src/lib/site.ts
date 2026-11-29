@@ -2,7 +2,7 @@ export const site = {
   name: "The Abyss",
   tagline: "Below the headlines, into the evidence.",
   description:
-    "A science journal for everyone. Monthly issues, evidence-led articles, and free journal downloads. Below the headlines, into the evidence.",
+    "A free science journal for everyone. We take the health and science claims people share online and show what the research actually found, in plain language.",
   supportingDescription: "A science journal for everyone",
   correctionsEmail: "corrections.theabyss@gmail.com",
 };

@@ -1,5 +1,5 @@
 import { ImageResponse } from "next/og";
-export const alt = "The Abyss — A science journal for everyone";
+export const alt = "The Abyss: A science journal for everyone";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 export default function Image() {
