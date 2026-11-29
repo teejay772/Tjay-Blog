@@ -1,11 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Container, Kicker } from "@/components/site/layout";
-import { listPublishedPosts, listTopics } from "@/lib/store";
+import { CITATIONS_BY_SLUG } from "@/lib/citations";
+import { issueCoverImage } from "@/lib/issue-cover";
+import { listPublishedIssues, listPublishedPosts, listTopics } from "@/lib/store";
+import type { Post } from "@/lib/types";
+
+type PublishedIssue = Awaited<ReturnType<typeof listPublishedIssues>>[number];
 
 export const metadata: Metadata = {
   title: "Articles",
-  description: "Every published piece from The Abyss, newest first.",
+  description: "Every published piece from The Abyss, newest first, each with its short answer.",
 };
 
 function shortDate(iso: string | null) {
@@ -17,8 +22,33 @@ function shortDate(iso: string | null) {
   }).format(new Date(iso));
 }
 
+/** The article's own conclusion: the "What this means for you" part of At a glance. */
+function shortAnswer(post: Post) {
+  const section = post.abstract?.find((item) => /means for you/i.test(item.label));
+  return section?.text?.trim() || null;
+}
+
+/**
+ * The picture beside an article: its own cover image when one is set in the
+ * admin page, otherwise the issue cover, but only for the issue's lead article,
+ * because the cover photo is chosen for that article.
+ */
+function pictureFor(post: Post, issues: PublishedIssue[]) {
+  if (post.coverImage) return post.coverImage;
+  const issue = issues.find((item) => item.posts.some((member) => member.id === post.id));
+  if (!issue) return null;
+  const lead = [...issue.posts].sort(
+    (a, b) => (a.sequence ?? Number.MAX_SAFE_INTEGER) - (b.sequence ?? Number.MAX_SAFE_INTEGER),
+  )[0];
+  return lead?.id === post.id ? issueCoverImage(issue) : null;
+}
+
 export default async function ArticlesPage() {
-  const [unsorted, topics] = await Promise.all([listPublishedPosts(), listTopics()]);
+  const [unsorted, topics, issues] = await Promise.all([
+    listPublishedPosts(),
+    listTopics(),
+    listPublishedIssues(),
+  ]);
   // Newest first, whatever order the store returns and whichever piece is featured.
   const posts = [...unsorted].sort(
     (a, b) => Date.parse(b.publishedAt ?? "") - Date.parse(a.publishedAt ?? ""),
@@ -39,61 +69,83 @@ export default async function ArticlesPage() {
         Articles
       </h1>
 
-      <form action="/search" role="search" className="articles-search">
-        <label htmlFor="articles-q">Search titles, summaries and full text</label>
-        <div>
-          <input
-            id="articles-q"
-            type="search"
-            name="q"
-            placeholder="Peptides, FDA, collagen"
-          />
-          <button type="submit">Search</button>
-        </div>
-      </form>
-
-      {usedTopics.length > 0 && (
-        <nav aria-label="Topics" className="articles-topics">
-          <span>Topics</span>
+      <div className="articles-toolbar">
+        <nav aria-label="Topics" className="articles-chips">
+          <Link href="/articles" aria-current="page">
+            All <span>{posts.length}</span>
+          </Link>
           {usedTopics.map((topic) => (
             <Link key={topic.slug} href={`/topics/${topic.slug}`}>
-              {topic.name} ({topic.count})
+              {topic.name} <span>{topic.count}</span>
             </Link>
           ))}
         </nav>
-      )}
+        <form action="/search" role="search" className="articles-search">
+          <label htmlFor="articles-q" className="sr-only">
+            Search articles
+          </label>
+          <input id="articles-q" type="search" name="q" placeholder="Search articles" />
+          <button type="submit">Search</button>
+        </form>
+      </div>
 
       <div className="articles-rule" />
 
       {posts.length === 0 ? (
         <p className="mt-12 text-muted-foreground">No published pieces yet.</p>
       ) : (
-        <ol className="articles-list">
-          {posts.map((post) => (
-            <li key={post.id}>
-              <div className="articles-list-meta">
-                <time dateTime={post.publishedAt ?? undefined}>{shortDate(post.publishedAt)}</time>
-                {post.articleCode ? <span>{post.articleCode}</span> : null}
-              </div>
-              <div className="articles-list-body">
-                <Kicker>{post.articleType || topicName[post.topic] || post.topic}</Kicker>
-                <h2>
-                  <Link href={`/articles/${post.slug}`}>{post.title}</Link>
-                </h2>
-                <p>{post.excerpt}</p>
-                <p className="articles-list-footnote">
-                  {topicName[post.topic] ?? post.topic} · {post.readingTime} min read
-                </p>
-              </div>
-              <Link
-                href={`/articles/${post.slug}`}
-                className="articles-list-read"
-                aria-label={`Read ${post.title}`}
-              >
-                Read ›
-              </Link>
-            </li>
-          ))}
+        <ol className="articles-answers">
+          {posts.map((post) => {
+            const answer = shortAnswer(post);
+            const picture = pictureFor(post, issues);
+            const referenceCount =
+              post.references?.length || CITATIONS_BY_SLUG[post.slug]?.length || 0;
+            const href = `/articles/${post.slug}`;
+            return (
+              <li key={post.id} className={picture ? "has-picture" : undefined}>
+                <div className="articles-answers-body">
+                  <Kicker>
+                    {[post.articleType, topicName[post.topic] ?? post.topic, post.articleCode]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </Kicker>
+                  <h2>
+                    <Link href={href} className="articles-answers-title">
+                      {post.title}
+                    </Link>
+                  </h2>
+                  {answer ? (
+                    <div className="articles-answers-box">
+                      <p className="articles-answers-label">The short answer</p>
+                      <p>{answer}</p>
+                    </div>
+                  ) : (
+                    <p className="articles-answers-excerpt">{post.excerpt}</p>
+                  )}
+                  <div className="articles-answers-meta">
+                    <span>
+                      {[
+                        shortDate(post.publishedAt),
+                        `${post.readingTime} min read`,
+                        referenceCount ? `${referenceCount} references` : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                    <Link href={href} className="articles-answers-read" aria-label={`Read the evidence: ${post.title}`}>
+                      Read the evidence ›
+                    </Link>
+                  </div>
+                </div>
+                {picture ? (
+                  <Link href={href} className="articles-answers-picture" aria-hidden="true" tabIndex={-1}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={picture} alt="" loading="lazy" decoding="async" />
+                  </Link>
+                ) : null}
+              </li>
+            );
+          })}
         </ol>
       )}
     </Container>

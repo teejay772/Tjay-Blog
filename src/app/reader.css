@@ -1,34 +1,48 @@
 /* Reader-experience fixes (November 2026 review). Loaded after globals.css and mobile.css. */
 
-/* ---------- Articles index: search, topics, newest-first list ---------- */
-.articles-search { margin-top: 32px; max-width: 640px; }
-.articles-search label { display: block; margin-bottom: 8px; font-size: 13px; font-weight: 500; color: var(--muted-foreground); }
-.articles-search > div { display: flex; flex-wrap: wrap; gap: 12px; }
-.articles-search input { flex: 1 1 260px; min-width: 0; height: 48px; padding: 0 16px; border: 1px solid var(--navy); border-radius: 0; background: white; font-size: 16px; color: var(--ink, #141a2e); }
-.articles-search button { height: 48px; padding: 0 24px; border: 1px solid var(--navy); background: transparent; font-size: 15px; font-weight: 600; letter-spacing: .04em; color: var(--navy); cursor: pointer; }
+/* ---------- Articles index: topics, search, and the short answer on every row ---------- */
+.articles-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-top: 28px; }
+.articles-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.articles-chips a { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1px solid var(--border); background: white; font-size: 13px; font-weight: 600; color: var(--navy); text-decoration: none; }
+.articles-chips a span { font-weight: 400; color: var(--muted-foreground); }
+.articles-chips a:hover { border-color: var(--navy); }
+.articles-chips a[aria-current] { border-color: var(--navy); background: var(--navy); color: white; }
+.articles-chips a[aria-current] span { color: #c9d3e3; }
+.articles-search { display: flex; gap: 8px; flex: 0 1 380px; }
+.articles-search input { flex: 1 1 auto; min-width: 0; height: 44px; padding: 0 14px; border: 1px solid var(--navy); border-radius: 0; background: white; font-size: 15px; color: var(--ink, #141a2e); }
+.articles-search button { height: 44px; padding: 0 16px; border: 1px solid var(--navy); background: transparent; font-size: 14px; font-weight: 600; color: var(--navy); cursor: pointer; }
 .articles-search button:hover { background: var(--navy); color: white; }
-.articles-topics { display: flex; flex-wrap: wrap; align-items: center; gap: 0 24px; margin-top: 20px; font-size: 14px; }
-.articles-topics span { font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--brand); }
-.articles-topics a { display: inline-flex; align-items: center; min-height: 44px; color: var(--navy); }
-.articles-rule { height: 8px; margin-top: 20px; background: var(--navy); }
-.articles-list { margin: 0; padding: 0; list-style: none; }
-.articles-list > li { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 40px; padding: 28px 0; border-bottom: 1px solid var(--border); }
-.articles-list-meta { flex: 0 0 150px; display: flex; flex-direction: column; font-size: 13px; line-height: 1.6; }
-.articles-list-meta time { font-weight: 600; color: var(--ink, #141a2e); }
-.articles-list-meta span { color: var(--brand); }
-.articles-list-body { flex: 999 1 420px; min-width: 0; }
-.articles-list-body h2 { margin-top: 8px; font-family: var(--font-serif); font-size: 26px; font-weight: 500; line-height: 1.25; }
-.articles-list-body h2 a { color: var(--navy); text-decoration: none; }
-.articles-list-body h2 a:hover { color: var(--brand); }
-.articles-list-body > p:not(.journal-kicker) { max-width: 640px; margin-top: 8px; font-size: 16px; line-height: 1.55; color: var(--muted-foreground); }
-.articles-list-body .articles-list-footnote { margin-top: 10px; font-size: 13px; }
-.articles-list-read { flex: 0 0 auto; display: inline-flex; align-items: center; min-height: 44px; font-size: 15px; font-weight: 600; letter-spacing: .04em; color: var(--action); text-decoration: none; }
-.articles-list-read:hover { color: var(--action-hover); text-decoration: underline; text-underline-offset: 4px; }
+.articles-rule { height: 8px; margin-top: 24px; background: var(--navy); }
+
+.articles-answers { margin: 0; padding: 0; list-style: none; }
+.articles-answers > li { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px 48px; padding: 36px 0; border-bottom: 1px solid var(--border); }
+.articles-answers-body { flex: 999 1 520px; min-width: 0; max-width: 780px; }
+.articles-answers-body > .journal-kicker { font-size: 12px; font-weight: 600; letter-spacing: .12em; }
+.articles-answers h2 { margin-top: 10px; font-family: var(--font-serif); font-size: 34px; font-weight: 500; line-height: 1.18; }
+/* The title reads as a link before anyone hovers: a soft underline at rest, orange on hover. */
+.articles-answers-title { color: var(--navy); text-decoration: underline; text-decoration-color: var(--border); text-decoration-thickness: 2px; text-underline-offset: 6px; transition: color 150ms ease, text-decoration-color 150ms ease; }
+.articles-answers-title:hover, .articles-answers-title:focus-visible { color: var(--action); text-decoration-color: var(--action); }
+.articles-answers-box { margin-top: 18px; padding: 16px 20px; background: white; border-top: 3px solid var(--navy); }
+.articles-answers-label { font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--brand); }
+.articles-answers-box p + p { margin-top: 6px; font-family: var(--font-serif); font-size: 19px; line-height: 1.5; color: var(--ink, #141a2e); }
+.articles-answers-excerpt { margin-top: 12px; font-size: 16px; line-height: 1.55; color: var(--muted-foreground); }
+.articles-answers-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; margin-top: 14px; font-size: 13px; color: var(--muted-foreground); }
+.articles-answers-read { display: inline-flex; align-items: center; min-height: 44px; font-size: 15px; font-weight: 600; letter-spacing: .04em; color: var(--action); text-decoration: none; }
+.articles-answers-read:hover { color: var(--action-hover); text-decoration: underline; text-underline-offset: 4px; }
+.articles-answers-picture { flex: 0 1 280px; display: block; aspect-ratio: 4 / 3; overflow: hidden; background: var(--navy); }
+.articles-answers-picture img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 55%; transition: transform 300ms ease; }
+.articles-answers li:hover .articles-answers-picture img { transform: scale(1.03); }
+@media (prefers-reduced-motion: reduce) { .articles-answers-picture img { transition: none; } }
 @media (max-width: 767px) {
-  .articles-list > li { gap: 6px; padding: 24px 0; }
-  .articles-list-meta { flex-basis: 100%; flex-direction: row; gap: 10px; }
-  .articles-list-meta span::before { content: "· "; color: var(--muted-foreground); }
-  .articles-list-body h2 { font-size: 23px; }
+  .articles-toolbar { flex-direction: column; align-items: stretch; }
+  .articles-search { flex-basis: auto; }
+  .articles-answers > li { gap: 16px; padding: 28px 0; }
+  .articles-answers h2 { font-size: 26px; }
+  .articles-answers-box { padding: 14px 16px; }
+  .articles-answers-box p + p { font-size: 17px; }
+  /* On phones the picture sits above the text. */
+  .articles-answers > li.has-picture { flex-direction: column-reverse; }
+  .articles-answers-picture { flex-basis: auto; width: 100%; aspect-ratio: 16 / 9; }
 }
 
 /* ---------- Article: "In this article" ---------- */
