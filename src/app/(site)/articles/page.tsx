@@ -132,8 +132,8 @@ export default async function ArticlesPage() {
                         .filter(Boolean)
                         .join(" · ")}
                     </span>
-                    <Link href={href} className="articles-answers-read" aria-label={`Read the evidence: ${post.title}`}>
-                      Read the evidence ›
+                    <Link href={href} className="articles-answers-read" aria-label={`Read the full article: ${post.title}`}>
+                      Read the full article ›
                     </Link>
                   </div>
                 </div>
