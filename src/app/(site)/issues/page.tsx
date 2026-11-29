@@ -45,7 +45,6 @@ export default async function ArchivePage() {
                 <h3>{issue.label}</h3>
               </Link>
               <p>Vol. {issue.volume} | No. {issue.number}</p>
-              <p className="text-xs text-[var(--muted-foreground)]">{[...issue.posts, ...(issue.upcomingArticles ?? [])].map(post => post.title).join(" · ")}</p>
               <div className="mt-4 flex flex-wrap justify-center gap-4 text-xs font-semibold">
                 <Link href={issuePath(issue)} className="action-link">View issue ›</Link>
                 <a href={`${issuePath(issue)}/download`} download>↓ PDF</a>

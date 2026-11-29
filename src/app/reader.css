@@ -161,3 +161,12 @@
 }
 /* Each article title on the cover reserves two lines, so a long title does not make one cover taller. */
 .issue-cover-standard .cover-articles p { min-height: 2lh; }
+
+/* ---------- Archive tiles: a shorter, wider photo band for every issue ---------- */
+/* The archive and home page tiles used a 5:3 band; 2:1 makes the photo a little shorter,
+   in line with the wide band on the issue covers. The November photo fills the band too. */
+.issue-cover.issue-cover-archive .cover-art,
+.issue-cover.issue-cover-archive .cover-art.cover-art-creatine { aspect-ratio: 2 / 1; }
+.journal-site .issue-cover.issue-cover-archive .cover-art-creatine img.cover-photo-creatine-archive-image {
+  object-fit: cover !important; object-position: 50% 55% !important;
+}
