@@ -103,12 +103,13 @@ export default async function ArticlesPage() {
             const href = `/articles/${post.slug}`;
             return (
               <li key={post.id} className={picture ? "has-picture" : undefined}>
-                <div className="articles-answers-body">
-                  <Kicker>
-                    {[post.articleType, topicName[post.topic] ?? post.topic, post.articleCode]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </Kicker>
+                <Kicker className="articles-answers-kicker">
+                  {[post.articleType, topicName[post.topic] ?? post.topic, post.articleCode]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </Kicker>
+                {/* Title and short answer: the picture beside them spans exactly this block. */}
+                <div className="articles-answers-main">
                   <h2>
                     <Link href={href} className="articles-answers-title">
                       {post.title}
@@ -122,7 +123,8 @@ export default async function ArticlesPage() {
                   ) : (
                     <p className="articles-answers-excerpt">{post.excerpt}</p>
                   )}
-                  <div className="articles-answers-meta">
+                </div>
+                <div className="articles-answers-meta">
                     <span>
                       {[
                         shortDate(post.publishedAt),
@@ -135,7 +137,6 @@ export default async function ArticlesPage() {
                     <Link href={href} className="articles-answers-read" aria-label={`Read the full article: ${post.title}`}>
                       Read the full article ›
                     </Link>
-                  </div>
                 </div>
                 {picture ? (
                   <Link href={href} className="articles-answers-picture" aria-hidden="true" tabIndex={-1}>
