@@ -145,22 +145,19 @@
 .journal-site .action-link:hover { color: var(--action-hover); }
 .journal-site :is(.subscribe-submit, .article-share, .action-button):focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
 
-/* ---------- Issue covers on the issue page and home page: one geometry for every issue ---------- */
-/* Every cover shows its photo whole in a 4:3 pane with the caption in a strip beneath it,
-   the layout the November cover already uses so its scale bar is never cropped.
-   Earlier issues used a fixed 140px band with the caption over the photo, which made
-   the October and November covers different heights. */
-.issue-cover-standard .cover-art:not(.cover-art-creatine) { height: auto; align-items: stretch; }
-.issue-cover-standard .cover-art:not(.cover-art-creatine) .cover-photo { display: block; background: #1b2a55; }
-.issue-cover-standard .cover-art:not(.cover-art-creatine) .cover-photo > img {
-  position: static !important; display: block; width: 100% !important; height: auto !important;
-  aspect-ratio: 1536 / 1147; object-fit: cover;
+/* ---------- Issue covers: one wide photo band with the caption on the photo, for every issue ---------- */
+/* TJ prefers the October look: a wide band, photo cropped to fill it, credit printed on the photo.
+   November's cover used to show its whole photo with the caption in a strip beneath, which made it
+   taller than October's. It now uses the same band on the issue page, home page and full-size cover. */
+.issue-cover.issue-cover-standard .cover-art.cover-art-creatine { height: 140px; }
+.issue-cover.issue-cover-full .cover-art.cover-art-creatine { height: clamp(280px, 30vw, 420px); }
+:is(.issue-cover-standard, .issue-cover-full) .cover-art-creatine .cover-photo-creatine { position: relative; height: 100%; }
+:is(.issue-cover-standard, .issue-cover-full) .cover-art-creatine .cover-photo-creatine img.cover-photo-creatine-image {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 55%;
 }
-.issue-cover-standard .cover-art:not(.cover-art-creatine) .cover-caption {
-  position: static; display: block; width: 100%; max-width: none; color: #fff; background: #1b2a55;
-  text-shadow: none; padding: 7px 10px; font-weight: 600; line-height: 1.4; letter-spacing: .1em;
+:is(.issue-cover-standard, .issue-cover-full) .cover-art-creatine .cover-photo-creatine .cover-caption {
+  position: absolute; width: auto; max-width: none; background: none; padding: 0;
+  text-shadow: 0 1px 3px #0009; letter-spacing: .14em;
 }
-/* Same caption strip height on every cover, whether its credit takes one line or two. */
-.issue-cover-standard .cover-art .cover-caption { box-sizing: border-box; min-height: 30px; display: flex; align-items: center; }
 /* Each article title on the cover reserves two lines, so a long title does not make one cover taller. */
 .issue-cover-standard .cover-articles p { min-height: 2lh; }
