@@ -116,6 +116,14 @@
 .article-read-next-excerpt { font-family: var(--font-sans); font-size: 16px; line-height: 1.55; color: var(--muted-foreground); }
 .article-read-next-read { display: inline-flex; align-items: center; align-self: flex-start; min-height: 44px; margin-top: auto; font-family: var(--font-sans); font-size: 15px; font-weight: 600; letter-spacing: .04em; color: var(--action); text-decoration: none; }
 .article-read-next-read:hover { color: var(--action-hover); text-decoration: underline; text-underline-offset: 4px; }
+/* Side by side, the two cards share rows (picture, note, label, title, answer, link), so the
+   short answer boxes start level even when one title runs to more lines than the other. */
+@media (min-width: 640px) {
+  .article-read-next ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .article-read-next li { display: grid; grid-row: span 6; grid-template-rows: subgrid; row-gap: 10px; align-items: start; }
+  .article-read-next-answer, .article-read-next-excerpt { align-self: stretch; }
+  .article-read-next-read { margin-top: 0; }
+}
 .article-read-next-all { display: inline-flex; align-items: center; min-height: 44px; font-family: var(--font-sans); font-size: 15px; font-weight: 600; letter-spacing: .04em; color: var(--action); text-decoration: none; }
 .article-read-next-all:hover { color: var(--action-hover); text-decoration: underline; text-underline-offset: 4px; }
 
@@ -226,8 +234,43 @@
 .newsletter-mail-answer { padding: 12px 16px; background: var(--background); border-top: 3px solid var(--navy); }
 .newsletter-mail-answer p:first-child { font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--brand); }
 .newsletter-mail-answer p + p { margin-top: 4px; font-family: var(--font-serif); font-size: 17px; line-height: 1.45; color: var(--ink, #141a2e); }
-.newsletter-mail-button { align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; background: var(--action); color: white; font-size: 14px; font-weight: 600; text-decoration: none; }
-.newsletter-mail-button:hover { background: var(--action-hover); }
+/* Navy, not orange: the email is an example, and Subscribe free beside it is the one action on this page. */
+.newsletter-mail-button { align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; background: var(--navy); color: white; font-size: 14px; font-weight: 600; text-decoration: none; }
+.newsletter-mail-button:hover { background: #1c2f5a; }
 @media (max-width: 860px) {
   .newsletter-page { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---------- Join the discussion: same rule, chips and answer-box card as the rest of the article end ---------- */
+.discussion { margin-top: 56px; padding-top: 20px; border-top: 8px solid var(--navy); font-family: var(--font-sans); }
+.discussion-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 16px; }
+.discussion-head h2 { font-family: var(--font-serif); font-size: 30px; font-weight: 500; line-height: 1.2; color: var(--navy); }
+.discussion-count { display: inline-flex; align-items: center; min-height: 30px; padding: 0 12px; border: 1px solid var(--navy); font-size: 13px; font-weight: 600; color: var(--navy); }
+.discussion-lede { margin-top: 10px; max-width: 62ch; font-size: 16px; line-height: 1.55; color: var(--muted-foreground); }
+.discussion-prompts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.discussion-prompts button { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid var(--border); background: white; font-size: 13px; font-weight: 600; color: var(--navy); cursor: pointer; transition: border-color 150ms ease, background 150ms ease, color 150ms ease; }
+.discussion-prompts button:hover { border-color: var(--navy); }
+.discussion-prompts button[aria-pressed="true"] { border-color: var(--navy); background: var(--navy); color: white; }
+.discussion-form { display: grid; gap: 16px; margin-top: 16px; padding: 20px; background: white; border-top: 3px solid var(--navy); box-shadow: 0 1px 0 rgba(14, 28, 59, .04); }
+.discussion-field { display: grid; gap: 6px; }
+.discussion-field > span { font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--brand); }
+.discussion-field-name { max-width: 360px; }
+.discussion-field input, .discussion-field textarea { width: 100%; border: 1px solid var(--border); border-radius: 0; background: var(--background); color: var(--ink, #141a2e); outline: none; transition: border-color 150ms ease, background 150ms ease; }
+.discussion-field input { height: 44px; padding: 0 14px; font-size: 15px; }
+.discussion-field textarea { min-height: 140px; padding: 12px 14px; resize: vertical; font-family: var(--font-serif); font-size: 17px; line-height: 1.6; }
+.discussion-field input:focus, .discussion-field textarea:focus { border-color: var(--navy); background: white; box-shadow: 0 0 0 3px rgba(14, 28, 59, .08); }
+.discussion-form-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 20px; padding-top: 14px; border-top: 1px solid var(--border); }
+.discussion-form-foot p { flex: 1 1 260px; font-size: 13px; line-height: 1.5; color: var(--muted-foreground); }
+.discussion-form-foot .discussion-note-error { color: #9b2c2c; }
+.discussion-form-foot button { min-height: 44px; padding: 0 20px; background: var(--action); color: white; font-size: 14px; font-weight: 600; cursor: pointer; transition: background 150ms ease; }
+.discussion-form-foot button:hover:not(:disabled) { background: var(--action-hover); }
+.discussion-form-foot button:disabled { cursor: not-allowed; opacity: .45; }
+.discussion-list { margin: 24px 0 0; padding: 0; list-style: none; }
+.discussion-list li { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 14px; padding: 18px 0; border-bottom: 1px solid var(--border); }
+.discussion-initial { display: grid; place-items: center; width: 40px; height: 40px; background: var(--navy); font-family: var(--font-serif); font-size: 17px; color: white; }
+.discussion-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; font-size: 14px; }
+.discussion-meta strong { font-weight: 600; color: var(--navy); }
+.discussion-meta time { font-size: 12px; color: var(--muted-foreground); }
+.discussion-body { margin-top: 6px; white-space: pre-wrap; font-family: var(--font-serif); font-size: 17px; line-height: 1.6; color: var(--ink, #141a2e); }
+.discussion-empty { margin-top: 20px; font-family: var(--font-serif); font-style: italic; font-size: 17px; color: var(--muted-foreground); }
+.discussion button:focus-visible, .discussion input:focus-visible, .discussion textarea:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }

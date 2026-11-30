@@ -204,12 +204,13 @@ export default async function ArticlePage({ params }: Props) {
                     const href = `/articles/${item.slug}`;
                     return (
                       <li key={item.id}>
-                        {picture ? (
-                          <Link href={href} className="article-read-next-picture" aria-hidden="true" tabIndex={-1}>
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                        {/* Always present, navy when there is no picture, so both cards keep the same rows. */}
+                        <Link href={href} className="article-read-next-picture" aria-hidden="true" tabIndex={-1}>
+                          {picture ? (
+                            // eslint-disable-next-line @next/next/no-img-element
                             <img src={picture} alt="" loading="lazy" decoding="async" />
-                          </Link>
-                        ) : null}
+                          ) : null}
+                        </Link>
                         <p className="article-read-next-why">{reason}</p>
                         <Kicker>{[item.articleType, item.articleCode].filter(Boolean).join(" · ")}</Kicker>
                         <h3>

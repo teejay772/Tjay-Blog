@@ -28,8 +28,7 @@ export default async function SubscribePage() {
           <Kicker>Newsletter</Kicker>
           <h1>The evidence, in your inbox.</h1>
           <p className="newsletter-page-lede">
-            Each new article arrives the day it is published, with its short answer and a link to
-            the sources.
+            Each new article arrives the day it is published, with its short answer.
           </p>
           <div className="newsletter-page-form">
             <SubscribeForm compact showLabel buttonLabel="Subscribe free" />
