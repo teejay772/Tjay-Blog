@@ -1,0 +1,103 @@
+{
+  "abstract": [
+    {
+      "label": "Background",
+      "text": "A skincare routine is a set of products you apply to your face in a specific order every day. Most of these products are considered cosmetics, which do not have to pass the same strict safety and testing rules as actual medicines. Multi-step routines have become huge on social media, even among kids and teens. For example, a 2025 study of 100 TikTok videos made by young creators (ages 7 to 18) found they were using an average of six different products per routine, yet only about one in four daytime routines included sunscreen."
+    },
+    {
+      "label": "Purpose",
+      "text": "To explain, for a general audience, what each step of a skincare routine does to your skin, and how much science stands behind each one."
+    },
+    {
+      "label": "What the evidence shows",
+      "text": "Every step in a skincare routine has been tested on people, though some have far more proof than others. Tretinoin, a prescription cream, is the only ingredient repeatedly shown to reduce wrinkles. Daily sunscreen also slowed visible skin aging in one major study. Moisturizers keep water locked into the skin while you wear them, with petroleum jelly being the most tested of all. Store-bought ingredients like vitamin C, niacinamide, retinol and glycolic acid only have a handful of small studies behind them, though most suggest they do help. Finally, no one has tested whether the order you apply your products makes a difference."
+    },
+    {
+      "label": "What this means for you",
+      "text": "Dermatology organizations recommend a basic routine of three things: a cleanser, a moisturizer if your skin is dry, and sunscreen. Extras like serums can be a nice bonus, though scientists are still studying how well many of them work."
+    }
+  ],
+  "references": [
+    {
+      "id": 1,
+      "title": "Hales M et al. Pediatric skin care regimens on TikTok. Pediatrics, 2025.",
+      "url": "https://doi.org/10.1542/peds.2024-070309",
+      "detail": ""
+    },
+    {
+      "id": 2,
+      "title": "Choi EH, Kang H. Importance of stratum corneum acidification to restore skin barrier function in eczematous diseases. Ann Dermatol, 2024.",
+      "url": "https://doi.org/10.5021/ad.23.078",
+      "detail": ""
+    },
+    {
+      "id": 3,
+      "title": "Huang HY, Lee LTJ. Tretinoin for photodamaged facial skin: systematic review and meta-analysis of randomized controlled trials. Dermatol Pract Concept, 2025.",
+      "url": "https://doi.org/10.5826/dpc.1504a5172",
+      "detail": ""
+    },
+    {
+      "id": 4,
+      "title": "Imhof L, Leuthard D. Topical over-the-counter antiaging agents: an update and systematic review. Dermatology, 2021.",
+      "url": "https://doi.org/10.1159/000509296",
+      "detail": ""
+    },
+    {
+      "id": 5,
+      "title": "Barel AO et al. A comparative study of the effects on the skin of a classical bar soap and a syndet cleansing bar in normal use conditions and in the soap chamber test. Skin Res Technol, 2001.",
+      "url": "https://doi.org/10.1034/j.1600-0846.2001.70208.x",
+      "detail": ""
+    },
+    {
+      "id": 6,
+      "title": "Seol JE et al. Effect of amount of daily water intake and use of moisturizer on skin barrier function in healthy female participants. Ann Dermatol, 2024.",
+      "url": "https://doi.org/10.5021/ad.23.067",
+      "detail": ""
+    },
+    {
+      "id": 7,
+      "title": "Raymond-Lezman JR, Riskin SI. Sunscreen safety and efficacy for the prevention of cutaneous neoplasm. Cureus, 2024.",
+      "url": "https://doi.org/10.7759/cureus.56369",
+      "detail": ""
+    },
+    {
+      "id": 8,
+      "title": "Pantelic MN et al. Ultraviolet filters in the United States and European Union: a review of safety and implications for the future of US sunscreens. J Am Acad Dermatol, 2023.",
+      "url": "https://doi.org/10.1016/j.jaad.2022.11.039",
+      "detail": ""
+    },
+    {
+      "id": 9,
+      "title": "Hughes MC et al. Sunscreen and prevention of skin aging: a randomized trial. Ann Intern Med, 2013.",
+      "url": "https://doi.org/10.7326/0003-4819-158-11-201306040-00002",
+      "detail": ""
+    },
+    {
+      "id": 10,
+      "title": "Matta MK et al. Effect of sunscreen application on plasma concentration of sunscreen active ingredients: a randomized clinical trial. JAMA, 2020.",
+      "url": "https://doi.org/10.1001/jama.2019.20747",
+      "detail": ""
+    },
+    {
+      "id": 11,
+      "title": "Boo YC. Mechanistic basis and clinical evidence for the applications of nicotinamide (niacinamide) to control skin aging and pigmentation. Antioxidants (Basel), 2021.",
+      "url": "https://doi.org/10.3390/antiox10081315",
+      "detail": ""
+    },
+    {
+      "id": 12,
+      "title": "Lau M et al. Cosmeceuticals for antiaging: a systematic review of safety and efficacy. Arch Dermatol Res, 2024.",
+      "url": "https://doi.org/10.1007/s00403-024-02908-2",
+      "detail": ""
+    },
+    {
+      "id": 13,
+      "title": "Messaraa C et al. Clinical evidences of benefits from an advanced skin care routine in comparison with a simple routine. J Cosmet Dermatol, 2020.",
+      "url": "https://doi.org/10.1111/jocd.13252",
+      "detail": ""
+    }
+  ],
+  "source": "abyss/what-does-a-science-backed-skincare-routine-look-like/draft-v11.md",
+  "issue": "2026-11",
+  "publicationDate": "2026-11-30"
+}
