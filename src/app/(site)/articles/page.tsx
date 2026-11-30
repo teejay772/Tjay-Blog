@@ -128,7 +128,7 @@ export default async function ArticlesPage({
                     .filter(Boolean)
                     .join(" · ")}
                 </Kicker>
-                {/* The title runs across the whole row, so it stays on one line; the picture sits beside the short answer and the date line. */}
+                {/* The title sits outside the answer column, so a long title stays on one line; the picture spans from the title to the answer box. */}
                 <h2 className="articles-answers-heading">
                   <Link href={href} className="articles-answers-title">
                     {post.title}
