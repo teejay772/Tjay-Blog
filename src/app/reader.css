@@ -32,7 +32,8 @@
 .articles-answers-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; margin-top: 14px; font-size: 13px; color: var(--muted-foreground); }
 .articles-answers-read { display: inline-flex; align-items: center; min-height: 44px; font-size: 15px; font-weight: 600; letter-spacing: .04em; color: var(--action); text-decoration: none; }
 .articles-answers-read:hover { color: var(--action-hover); text-decoration: underline; text-underline-offset: 4px; }
-.articles-answers-picture { grid-area: picture; align-self: stretch; display: block; min-height: 150px; margin-top: 10px; overflow: hidden; background: var(--navy); }
+/* One size for every picture (280 × 173, the height of a one-line title with a two-line answer), so a long title or answer does not make its picture taller. */
+.articles-answers-picture { grid-area: picture; align-self: start; display: block; aspect-ratio: 280 / 173; margin-top: 10px; overflow: hidden; background: var(--navy); }
 /* The image is placed over the pane, so its own proportions never make the row taller than the text. */
 .articles-answers-picture { position: relative; }
 .articles-answers-picture img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 55%; transition: transform 300ms ease; }
