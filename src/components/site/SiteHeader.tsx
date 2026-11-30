@@ -38,15 +38,10 @@ export function SiteHeader() {
               (item.href === "/issues" && pathname.startsWith("/issues/")) ||
               (item.href === "/articles" &&
                 (pathname.startsWith("/articles/") || pathname.startsWith("/topics")));
-            const href =
-              home && item.href === "/newsletter"
-                ? "#newsletter"
-                : item.href;
-
             return (
               <Link
                 key={item.href}
-                href={href}
+                href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={`relative px-2.5 py-1 text-[14px] font-semibold tracking-[0.05em] no-underline transition-[opacity,transform] duration-150 hover:!text-inherit hover:opacity-70 focus-visible:rounded-sm ${
                   active

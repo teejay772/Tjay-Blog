@@ -3,7 +3,6 @@ import { Container } from "@/components/site/layout";
 import { IssueCover } from "@/components/site/IssueCover";
 import { IssueContents } from "@/components/site/IssueContents";
 import { InProgressIssueCard } from "@/components/site/InProgressIssueCard";
-import { JournalNewsletter } from "@/components/site/JournalNewsletter";
 import { issuePath } from "@/lib/issues";
 import { FEED_PATH, site } from "@/lib/site";
 import { listIssueMeta, listPublishedIssues } from "@/lib/store";
@@ -119,7 +118,6 @@ export default async function HomePage() {
           </div>
         </section>
       </Container>
-      <JournalNewsletter />
     </>
   );
 }
