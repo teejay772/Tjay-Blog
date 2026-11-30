@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Container, Kicker } from "@/components/site/layout";
 import { CITATIONS_BY_SLUG } from "@/lib/citations";
 import { issueCoverImage } from "@/lib/issue-cover";
-import { listPublishedIssues, listPublishedPosts, listTopics } from "@/lib/store";
+import { listPublishedIssues, listPublishedPosts, listTopics, searchPosts } from "@/lib/store";
 import type { Post } from "@/lib/types";
 
 type PublishedIssue = Awaited<ReturnType<typeof listPublishedIssues>>[number];
@@ -53,13 +53,16 @@ function pictureFor(post: Post, issues: PublishedIssue[]) {
 export default async function ArticlesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ topic?: string | string[] }>;
+  searchParams: Promise<{ topic?: string | string[]; q?: string | string[] }>;
 }) {
-  const { topic: requestedTopic } = await searchParams;
-  const [unsorted, topics, issues] = await Promise.all([
+  const { topic: requestedTopic, q } = await searchParams;
+  const query = (typeof q === "string" ? q : "").trim();
+  const [unsorted, topics, issues, matches] = await Promise.all([
     listPublishedPosts(),
     listTopics(),
     listPublishedIssues(),
+    // Same full-text search the old Search page used: titles, excerpts, tags and the article text.
+    query ? searchPosts(query) : Promise.resolve(null),
   ]);
   // Newest first, whatever order the store returns and whichever piece is featured.
   const posts = [...unsorted].sort(
@@ -75,7 +78,12 @@ export default async function ArticlesPage({
     .filter((topic) => topic.count > 0);
   // A topic chip filters this same list (/articles?topic=peptides); an unknown topic shows everything.
   const activeTopic = usedTopics.find((topic) => topic.slug === requestedTopic);
-  const shown = activeTopic ? posts.filter((post) => post.topic === activeTopic.slug) : posts;
+  // The search box filters the same list too, within the chosen topic if there is one.
+  const matchIds = matches ? new Set(matches.map((post) => post.id)) : null;
+  const shown = posts.filter(
+    (post) =>
+      (!activeTopic || post.topic === activeTopic.slug) && (!matchIds || matchIds.has(post.id)),
+  );
 
   return (
     <Container className="articles-index py-12 sm:py-16">
@@ -100,19 +108,38 @@ export default async function ArticlesPage({
             </Link>
           ))}
         </nav>
-        <form action="/search" role="search" className="articles-search">
+        <form action="/articles" role="search" className="articles-search">
+          {activeTopic ? <input type="hidden" name="topic" value={activeTopic.slug} /> : null}
           <label htmlFor="articles-q" className="sr-only">
             Search articles
           </label>
-          <input id="articles-q" type="search" name="q" placeholder="Search articles" />
+          <input
+            id="articles-q"
+            type="search"
+            name="q"
+            defaultValue={query}
+            placeholder="Search articles"
+          />
           <button type="submit">Search</button>
         </form>
       </div>
 
       <div className="articles-rule" />
 
+      {query ? (
+        <p className="articles-results">
+          {shown.length} {shown.length === 1 ? "article" : "articles"} for “{query}”
+          {activeTopic ? ` in ${activeTopic.name}` : ""}
+          <Link href={activeTopic ? `/articles?topic=${activeTopic.slug}` : "/articles"} scroll={false}>
+            Clear search
+          </Link>
+        </p>
+      ) : null}
+
       {shown.length === 0 ? (
-        <p className="mt-12 text-muted-foreground">No published pieces yet.</p>
+        <p className="mt-12 text-muted-foreground">
+          {query ? "No article matches that search." : "No published pieces yet."}
+        </p>
       ) : (
         <ol className="articles-answers">
           {shown.map((post) => {

@@ -28,10 +28,7 @@ export default async function ArchivePage() {
   return (
     <Container className="py-14">
       <Kicker>The journal</Kicker>
-      <h1 className="mt-4 font-serif text-5xl">Archive</h1>
-      <p className="mt-4 mb-12 max-w-2xl text-[var(--muted-foreground)]">
-        One issue a month, two articles in each. Every issue stays free to read, and every claim is sourced to the studies behind it.
-      </p>
+      <h1 className="mt-4 mb-12 font-serif text-5xl">Archive</h1>
       <section className="journal-archive">
         <div className="archive-heading">
           <h2>{current ? `Volume ${current.volume} · ${current.year}–${String(current.year+1).slice(-2)}` : "The journal"}</h2>

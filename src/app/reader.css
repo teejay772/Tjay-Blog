@@ -13,6 +13,9 @@
 .articles-search button { height: 44px; padding: 0 16px; border: 1px solid var(--navy); background: transparent; font-size: 14px; font-weight: 600; color: var(--navy); cursor: pointer; }
 .articles-search button:hover { background: var(--navy); color: white; }
 .articles-rule { height: 8px; margin-top: 24px; background: var(--navy); }
+.articles-results { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; margin-top: 16px; font-size: 15px; color: var(--muted-foreground); }
+.articles-results a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; color: var(--action); }
+.articles-results a:hover { color: var(--action-hover); text-decoration: underline; text-underline-offset: 4px; }
 
 .articles-answers { margin: 0; padding: 0; list-style: none; }
 .articles-answers > li { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "kicker" "title" "main" "meta"; padding: 36px 0; border-bottom: 1px solid var(--border); }

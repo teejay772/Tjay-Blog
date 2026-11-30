@@ -29,7 +29,6 @@ export const nav = [
   { href: "/issues", label: "Archive" },
   { href: "/about", label: "About" },
   { href: "/newsletter", label: "Newsletter" },
-  { href: "/search", label: "Search" },
 ];
 
 export function publicationUrl() {
