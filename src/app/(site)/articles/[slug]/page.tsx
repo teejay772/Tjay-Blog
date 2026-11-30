@@ -14,7 +14,8 @@ import { CITATIONS_BY_SLUG } from "@/lib/citations";
 import { extractHeadings } from "@/lib/headings";
 import { ARTICLE_CARD_SIZE } from "@/lib/article-card";
 import { FEED_PATH, authorJsonLd, publicationUrl, site } from "@/lib/site";
-import { getPostBySlug, listPostMeta, listPublishedIssues } from "@/lib/store";
+import { getPostBySlug, listPostMeta, listPublishedIssues, listTopics } from "@/lib/store";
+import { articlePicture, shortAnswer } from "@/lib/article-summary";
 import { FigureViewer } from "@/components/article/FigureViewer";
 import { ContentsTracker } from "@/components/article/ContentsTracker";
 import { issuePath } from "@/lib/issues";
@@ -71,15 +72,33 @@ export default async function ArticlePage({ params }: Props) {
   const original = await getPostBySlug(slug);
   if (!original || original.status !== "published" || !original.publishedAt) notFound();
 
-  const [issues, allPosts] = await Promise.all([listPublishedIssues(), listPostMeta()]);
+  const [issues, allPosts, topics] = await Promise.all([
+    listPublishedIssues(),
+    listPostMeta(),
+    listTopics(),
+  ]);
   const issue = issues.find((item) =>
     item.posts.some((post) => post.id === original.id),
   );
-  // Two other published articles, newest first, for the "Read next" block.
-  const readNext = allPosts
+  // "Keep reading": the newest article on the same topic first, then the newest other
+  // article, so a reader stays on the subject they chose. Each card says why it is there.
+  const others = allPosts
     .filter((item) => item.status === "published" && item.publishedAt && item.id !== original.id)
-    .sort((a, b) => Date.parse(b.publishedAt ?? "") - Date.parse(a.publishedAt ?? ""))
-    .slice(0, 2);
+    .sort((a, b) => Date.parse(b.publishedAt ?? "") - Date.parse(a.publishedAt ?? ""));
+  const sameTopic = others.find((item) => item.topic === original.topic);
+  const topicName = topics.find((topic) => topic.slug === original.topic)?.name;
+  const picked = sameTopic ? [sameTopic, ...others.filter((item) => item !== sameTopic)] : others;
+  const readNext = picked.slice(0, 2).map((post) => ({
+    post,
+    reason:
+      post === sameTopic
+        ? `Also in ${topicName ?? "this topic"}`
+        : post === others[0]
+          ? "Newest article"
+          : "More from the journal",
+    picture: articlePicture(post, issues),
+    answer: shortAnswer(post),
+  }));
   const post = issue?.posts.find((item) => item.id === original.id) || original;
   const references = post.references ?? CITATIONS_BY_SLUG[slug] ?? [];
   const features = articleFeatures(post);
@@ -174,26 +193,43 @@ export default async function ArticlePage({ params }: Props) {
 
             {readNext.length > 0 && (
               <section className="article-read-next print:hidden" aria-labelledby="read-next">
-                <h2 id="read-next">Read next</h2>
+                <div className="article-read-next-head">
+                  <h2 id="read-next">Keep reading</h2>
+                  <Link href="/articles" className="article-read-next-all">
+                    All articles ›
+                  </Link>
+                </div>
                 <ol>
-                  {readNext.map((item) => (
-                    <li key={item.id}>
-                      <Kicker>{item.articleType || item.topic}</Kicker>
-                      <h3>
-                        <Link href={`/articles/${item.slug}`}>{item.title}</Link>
-                      </h3>
-                      <p>{item.excerpt}</p>
-                      <p className="article-read-next-meta">
-                        {[item.articleCode, shortDate(item.publishedAt), `${item.readingTime} min read`]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </p>
-                    </li>
-                  ))}
+                  {readNext.map(({ post: item, reason, picture, answer }) => {
+                    const href = `/articles/${item.slug}`;
+                    return (
+                      <li key={item.id}>
+                        {picture ? (
+                          <Link href={href} className="article-read-next-picture" aria-hidden="true" tabIndex={-1}>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={picture} alt="" loading="lazy" decoding="async" />
+                          </Link>
+                        ) : null}
+                        <p className="article-read-next-why">{reason}</p>
+                        <Kicker>{[item.articleType, item.articleCode].filter(Boolean).join(" · ")}</Kicker>
+                        <h3>
+                          <Link href={href}>{item.title}</Link>
+                        </h3>
+                        {answer ? (
+                          <div className="article-read-next-answer">
+                            <p className="article-read-next-label">The short answer</p>
+                            <p>{answer}</p>
+                          </div>
+                        ) : (
+                          <p className="article-read-next-excerpt">{item.excerpt}</p>
+                        )}
+                        <Link href={href} className="article-read-next-read" aria-label={`Read the full article: ${item.title}`}>
+                          Read the full article ›
+                        </Link>
+                      </li>
+                    );
+                  })}
                 </ol>
-                <Link href="/articles" className="article-read-next-all">
-                  All articles ›
-                </Link>
               </section>
             )}
 

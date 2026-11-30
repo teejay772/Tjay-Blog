@@ -330,10 +330,6 @@
 .journal-policy { max-width: 740px; margin-top: 32px; font-family: var(--font-serif); font-size: 20px; line-height: 1.7; }
 .journal-policy h2 { font-family: var(--font-serif); font-size: 26px; margin: 30px 0 12px; }
 .journal-policy p { margin: 16px 0; }
-.journal-footer { border-top: 1px solid var(--border); }
-.journal-footer-inner { padding-top: 32px; padding-bottom: 32px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: 16px; font-size: 13px; color: var(--muted-foreground); }
-.journal-footer nav { display: flex; flex-wrap: wrap; gap: 20px; }
-.journal-footer nav a { min-height: 44px; display: flex; align-items: center; }
 .issue-page { padding-top: 24px; padding-bottom: 80px; }
 .issue-breadcrumb { font-size: 13px; color: var(--muted-foreground); }
 .issue-page-heading { margin-top: 24px; padding-top: 24px; border-top: 8px solid var(--navy); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 12px; }

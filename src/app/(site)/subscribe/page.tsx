@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Container, Kicker } from "@/components/site/layout";
 import { SubscribeForm } from "@/components/site/SubscribeForm";
+import { articlePicture, shortAnswer } from "@/lib/article-summary";
+import { listPublishedIssues, listPublishedPosts } from "@/lib/store";
 
 export const metadata: Metadata = {
   title: "Newsletter",
@@ -9,34 +12,57 @@ export const metadata: Metadata = {
     "One issue a month. Two articles. Free. Get The Abyss in your inbox when each article is published.",
 };
 
-export default function SubscribePage() {
+export default async function SubscribePage() {
+  const [posts, issues] = await Promise.all([listPublishedPosts(), listPublishedIssues()]);
+  // The example email shows the newest article, as a subscriber would have received it.
+  const newest = [...posts].sort(
+    (a, b) => Date.parse(b.publishedAt ?? "") - Date.parse(a.publishedAt ?? ""),
+  )[0];
+  const picture = newest ? articlePicture(newest, issues) : null;
+  const answer = newest ? shortAnswer(newest) : null;
+
   return (
     <Container className="py-12 sm:py-16">
-      <div className="grid items-start gap-12 lg:grid-cols-12 lg:gap-16">
-        <div className="lg:col-span-6">
+      <div className="newsletter-page">
+        <div>
           <Kicker>Newsletter</Kicker>
-          <h1 className="mt-3 font-serif text-4xl tracking-tight sm:text-5xl">
-            One issue a month.
-            <br />
-            Two articles. Free.
-          </h1>
-          <p className="mt-5 max-w-xl text-lg leading-8 text-muted-foreground">
-            Get each article when it is published, with sources you can follow
-            and evidence you can check. Read online or download the full
-            journal.
+          <h1>The evidence, in your inbox.</h1>
+          <p className="newsletter-page-lede">
+            Each new article arrives the day it is published, with its short answer and a link to
+            the sources.
           </p>
-          <ul className="mt-8 space-y-3 text-sm leading-6 text-muted-foreground">
-            <li>No paywall. Free article and journal downloads.</li>
-            <li>Unsubscribe anytime.</li>
-          </ul>
+          <div className="newsletter-page-form">
+            <SubscribeForm compact showLabel buttonLabel="Subscribe free" />
+          </div>
         </div>
-        <div className="border border-border bg-card p-6 sm:p-8 lg:col-span-6">
-          <p className="font-serif text-2xl">Get the next issue</p>
-          <p className="mt-2 mb-6 text-sm text-muted-foreground">
-            The next piece lands here first.
-          </p>
-          <SubscribeForm showLabel />
-        </div>
+
+        {newest ? (
+          <figure className="newsletter-mail" aria-label="An example of the email subscribers receive">
+            <div className="newsletter-mail-top">
+              <span>From: The Abyss</span>
+              <span>New: {newest.title}</span>
+            </div>
+            <div className="newsletter-mail-body">
+              {picture ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={picture} alt="" loading="lazy" decoding="async" />
+              ) : null}
+              <Kicker>{[newest.articleType, newest.articleCode].filter(Boolean).join(" · ")}</Kicker>
+              <h2>{newest.title}</h2>
+              {answer ? (
+                <div className="newsletter-mail-answer">
+                  <p>The short answer</p>
+                  <p>{answer}</p>
+                </div>
+              ) : (
+                <p className="text-muted-foreground">{newest.excerpt}</p>
+              )}
+              <Link href={`/articles/${newest.slug}`} className="newsletter-mail-button">
+                Read the full article
+              </Link>
+            </div>
+          </figure>
+        ) : null}
       </div>
     </Container>
   );

@@ -475,27 +475,6 @@
   .article-newsletter {
     padding: 20px !important;
   }
-
-  .journal-footer-inner {
-    padding-top: 26px;
-    padding-bottom: 30px;
-    flex-direction: column;
-    gap: 18px;
-  }
-
-  .journal-footer nav {
-    width: 100%;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0 14px;
-    border-top: 1px solid var(--border);
-    padding-top: 8px;
-  }
-
-  .journal-footer nav a {
-    min-height: 44px;
-    font-size: 12.5px;
-  }
 }
 
 @media (max-width: 560px) {
@@ -550,10 +529,6 @@
   }
 
   .article-actions > div:first-child {
-    grid-template-columns: 1fr;
-  }
-
-  .journal-footer nav {
     grid-template-columns: 1fr;
   }
 }

@@ -1,12 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Container, Kicker } from "@/components/site/layout";
+import { articlePicture as pictureFor, shortAnswer } from "@/lib/article-summary";
 import { CITATIONS_BY_SLUG } from "@/lib/citations";
-import { issueCoverImage } from "@/lib/issue-cover";
 import { listPublishedIssues, listPublishedPosts, listTopics, searchPosts } from "@/lib/store";
-import type { Post } from "@/lib/types";
-
-type PublishedIssue = Awaited<ReturnType<typeof listPublishedIssues>>[number];
 
 export const metadata: Metadata = {
   title: "Articles",
@@ -20,34 +17,6 @@ function shortDate(iso: string | null) {
     day: "numeric",
     year: "numeric",
   }).format(new Date(iso));
-}
-
-/**
- * The article's short answer: the one written for this page in the admin, or
- * else the first two sentences of "What this means for you" in At a glance.
- */
-function shortAnswer(post: Post) {
-  if (post.shortAnswer?.trim()) return post.shortAnswer.trim();
-  const section = post.abstract?.find((item) => /means for you/i.test(item.label));
-  const text = section?.text?.trim();
-  if (!text) return null;
-  const sentences = text.match(/[^.!?]+[.!?]+(?:\s+|$)/g) ?? [text];
-  return sentences.slice(0, 2).join("").trim();
-}
-
-/**
- * The picture beside an article: its own cover image when one is set in the
- * admin page, otherwise the issue cover, but only for the issue's lead article,
- * because the cover photo is chosen for that article.
- */
-function pictureFor(post: Post, issues: PublishedIssue[]) {
-  if (post.coverImage) return post.coverImage;
-  const issue = issues.find((item) => item.posts.some((member) => member.id === post.id));
-  if (!issue) return null;
-  const lead = [...issue.posts].sort(
-    (a, b) => (a.sequence ?? Number.MAX_SAFE_INTEGER) - (b.sequence ?? Number.MAX_SAFE_INTEGER),
-  )[0];
-  return lead?.id === post.id ? issueCoverImage(issue) : null;
 }
 
 export default async function ArticlesPage({

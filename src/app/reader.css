@@ -97,16 +97,27 @@
 .figure-viewer-steps { display: flex; flex: 0 0 auto; justify-content: space-between; padding: 0 8px 8px; }
 
 /* ---------- Article end: Read next, then subscribe, then comments ---------- */
+/* "Keep reading": two picture cards with the short answer, the same look as the Articles page. */
 .article-read-next { margin-top: 56px; padding-top: 20px; border-top: 8px solid var(--navy); }
+.article-read-next-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 16px; }
 .article-read-next h2 { font-family: var(--font-serif); font-size: 30px; font-weight: 500; line-height: 1.2; color: var(--navy); }
-.article-read-next ol { margin: 4px 0 0; padding: 0; list-style: none; }
-.article-read-next li { padding: 20px 0; border-bottom: 1px solid var(--border); }
-.article-read-next h3 { margin-top: 8px; font-family: var(--font-serif); font-size: 24px; font-weight: 500; line-height: 1.25; }
-.article-read-next h3 a { color: var(--navy); text-decoration: none; }
-.article-read-next h3 a:hover { color: var(--brand); }
-.article-read-next li > p:not(.journal-kicker) { margin-top: 8px; font-family: var(--font-sans); font-size: 16px; line-height: 1.55; color: var(--muted-foreground); }
-.article-read-next .article-read-next-meta { margin-top: 10px; font-size: 13px; }
-.article-read-next-all { display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; font-family: var(--font-sans); font-size: 15px; font-weight: 600; letter-spacing: .04em; color: var(--navy); text-decoration: none; }
+.article-read-next ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 32px 28px; margin: 22px 0 0; padding: 0; list-style: none; }
+.article-read-next li { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.article-read-next-picture { display: block; aspect-ratio: 16 / 9; overflow: hidden; background: var(--navy); }
+.article-read-next-picture img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 300ms ease; }
+.article-read-next-picture:hover img { transform: scale(1.03); }
+.article-read-next-why { font-family: var(--font-sans); font-size: 12px; color: var(--muted-foreground); }
+.article-read-next h3 { font-family: var(--font-serif); font-size: 24px; font-weight: 500; line-height: 1.22; }
+.article-read-next h3 a { color: var(--navy); text-decoration: underline; text-decoration-color: var(--border); text-decoration-thickness: 2px; text-underline-offset: 5px; transition: color 150ms ease, text-decoration-color 150ms ease; }
+.article-read-next h3 a:hover, .article-read-next h3 a:focus-visible { color: var(--action); text-decoration-color: var(--action); }
+.article-read-next-answer { padding: 12px 16px; background: white; border-top: 3px solid var(--navy); }
+.article-read-next-label { font-family: var(--font-sans); font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--brand); }
+.article-read-next-answer p + p { margin-top: 4px; font-family: var(--font-serif); font-size: 17px; line-height: 1.45; color: var(--ink, #141a2e); }
+.article-read-next-excerpt { font-family: var(--font-sans); font-size: 16px; line-height: 1.55; color: var(--muted-foreground); }
+.article-read-next-read { display: inline-flex; align-items: center; align-self: flex-start; min-height: 44px; margin-top: auto; font-family: var(--font-sans); font-size: 15px; font-weight: 600; letter-spacing: .04em; color: var(--action); text-decoration: none; }
+.article-read-next-read:hover { color: var(--action-hover); text-decoration: underline; text-underline-offset: 4px; }
+.article-read-next-all { display: inline-flex; align-items: center; min-height: 44px; font-family: var(--font-sans); font-size: 15px; font-weight: 600; letter-spacing: .04em; color: var(--action); text-decoration: none; }
+.article-read-next-all:hover { color: var(--action-hover); text-decoration: underline; text-underline-offset: 4px; }
 
 /* The end-of-article subscribe band: phones and tablets, where the sidebar box sits at the very bottom. */
 .article-end-newsletter { display: none; }
@@ -174,4 +185,49 @@
 .issue-cover.issue-cover-archive .cover-art.cover-art-creatine { aspect-ratio: 2 / 1; }
 .journal-site .issue-cover.issue-cover-archive .cover-art-creatine img.cover-photo-creatine-archive-image {
   object-fit: cover !important; object-position: 50% 55% !important;
+}
+
+/* ---------- Footer: navy, with columns ---------- */
+/* A shade darker than the newsletter band above it on the home page, with a hairline, so the two read as separate blocks. */
+.site-footer { background: #0a1530; color: #dfe5ef; border-top: 1px solid rgba(255, 255, 255, .12); }
+.site-footer-inner { padding-top: 48px; padding-bottom: 28px; }
+.site-footer-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr)); gap: 32px; }
+.site-footer-name { font-family: var(--font-serif); font-size: 34px; line-height: 1; color: white; text-decoration: none; }
+.site-footer-name i { font-size: 20px; }
+.site-footer-tagline { margin-top: 12px; max-width: 26ch; font-family: var(--font-serif); font-style: italic; font-size: 18px; line-height: 1.35; color: #c9d3e3; }
+.site-footer-col { display: flex; flex-direction: column; align-items: flex-start; }
+.site-footer-col h2 { margin-bottom: 6px; font-family: var(--font-sans); font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: #8fa3c4; }
+.site-footer-col a { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-size: 14px; color: white; text-decoration: none; }
+.site-footer-col a:hover { color: #ffb59f; }
+.site-footer-col svg { width: 18px; height: 18px; flex: none; }
+.site-footer-base { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; margin-top: 36px; padding-top: 18px; border-top: 1px solid rgba(255, 255, 255, .15); font-size: 13px; color: #a9b6cc; }
+.site-footer-base span { overflow-wrap: anywhere; }
+.site-footer-base a { color: white; text-decoration: underline; text-decoration-color: rgba(255, 255, 255, .35); text-underline-offset: 3px; }
+.site-footer-base a:hover { color: #ffb59f; }
+.site-footer a:focus-visible { outline: 2px solid #ffb59f; outline-offset: 2px; }
+@media (max-width: 760px) {
+  .site-footer-inner { padding-top: 36px; }
+  .site-footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 20px; }
+  .site-footer-brand { grid-column: 1 / -1; }
+}
+
+/* ---------- Newsletter page: the form, and the email a subscriber receives ---------- */
+.newsletter-page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(32px, 5vw, 64px); align-items: center; }
+.newsletter-page h1 { margin-top: 12px; font-family: var(--font-serif); font-size: clamp(38px, 5vw, 56px); font-weight: 500; line-height: 1.05; color: var(--navy); text-wrap: balance; }
+.newsletter-page-lede { margin: 16px 0 26px; max-width: 44ch; font-size: 18px; line-height: 1.55; color: var(--muted-foreground); }
+.newsletter-page-form { max-width: 520px; }
+.newsletter-mail { background: white; border: 1px solid var(--border); box-shadow: 0 22px 48px -28px rgba(14, 28, 59, .5); }
+.newsletter-mail-top { display: grid; gap: 2px; padding: 12px 18px; border-bottom: 1px solid var(--border); font-size: 13px; }
+.newsletter-mail-top span:first-child { color: var(--muted-foreground); }
+.newsletter-mail-top span:last-child { font-weight: 600; color: var(--ink, #141a2e); }
+.newsletter-mail-body { display: flex; flex-direction: column; gap: 12px; padding: 20px 22px 24px; }
+.newsletter-mail-body img { display: block; width: 100%; aspect-ratio: 2 / 1; object-fit: cover; background: var(--navy); }
+.newsletter-mail-body h2 { font-family: var(--font-serif); font-size: 25px; font-weight: 500; line-height: 1.2; color: var(--navy); }
+.newsletter-mail-answer { padding: 12px 16px; background: var(--background); border-top: 3px solid var(--navy); }
+.newsletter-mail-answer p:first-child { font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--brand); }
+.newsletter-mail-answer p + p { margin-top: 4px; font-family: var(--font-serif); font-size: 17px; line-height: 1.45; color: var(--ink, #141a2e); }
+.newsletter-mail-button { align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; background: var(--action); color: white; font-size: 14px; font-weight: 600; text-decoration: none; }
+.newsletter-mail-button:hover { background: var(--action-hover); }
+@media (max-width: 860px) {
+  .newsletter-page { grid-template-columns: minmax(0, 1fr); }
 }
