@@ -128,13 +128,13 @@ export default async function ArticlesPage({
                     .filter(Boolean)
                     .join(" · ")}
                 </Kicker>
-                {/* Title and short answer: the picture beside them spans exactly this block. */}
+                {/* The title runs across the whole row, so it stays on one line; the picture sits beside the short answer and the date line. */}
+                <h2 className="articles-answers-heading">
+                  <Link href={href} className="articles-answers-title">
+                    {post.title}
+                  </Link>
+                </h2>
                 <div className="articles-answers-main">
-                  <h2>
-                    <Link href={href} className="articles-answers-title">
-                      {post.title}
-                    </Link>
-                  </h2>
                   {answer ? (
                     <div className="articles-answers-box">
                       <p className="articles-answers-label">The short answer</p>
