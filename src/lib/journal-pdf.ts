@@ -1423,13 +1423,6 @@ async function issuePrintPdf(issue: JournalIssue, posts: Post[]): Promise<Buffer
   const pageIndex = () => doc.bufferedPageRange().start + doc.bufferedPageRange().count - 1;
   const paperPage = () => { doc.addPage(); drawWatermark(); return pageIndex(); };
   const navyPage = () => { doc.addPage(); doc.rect(0, 0, PAGE_W, PAGE_H).fill(C.navy); return pageIndex(); };
-  // The logo file is transparent inside the wave's curl, which reads as white on the web. A white
-  // disc behind it keeps it the same on a photo or on navy, and a thin light ring outlines it.
-  const logoMark = (image: Buffer, x: number, yy: number, size: number) => {
-    doc.save().circle(x + size / 2, yy + size / 2, size / 2 - 0.4).fill("#FFFFFF").restore();
-    doc.image(image, x, yy, { fit: [size, size] });
-    doc.save().circle(x + size / 2, yy + size / 2, size / 2 + 0.6).lineWidth(0.8).strokeColor(ON_NAVY.soft).strokeOpacity(0.7).stroke().restore();
-  };
   // "The Abyss" as on the web cover: "The" in italic, "Abyss" upright.
   const masthead = (x: number, yy: number, size: number, color: string) => {
     label("The", x, yy, size, { face: "SerifItalic", color });
@@ -1463,7 +1456,7 @@ async function issuePrintPdf(issue: JournalIssue, posts: Post[]): Promise<Buffer
   label(issueLine.toUpperCase(), M, 34, 7.6, { face: "SansMedium", color: ON_NAVY.text, spacing: 1.3, width: W, align: "right" });
   rule(48, 0.6, ON_NAVY.soft);
   masthead(M - 3, 54, 70, ON_NAVY.text);
-  // The logo appears on the back page only; the cover keeps the name on its own.
+  // The logo sits small at the foot of the cover; the masthead keeps the name on its own.
   const logo = await imageBuffer("/brand/abyss-logo.png").catch(() => null);
   label(site.tagline, M, 136, 13.5, { face: "SerifItalic", color: ON_NAVY.text });
   rule(IMAGE_H, 3, C.teal, 0, PAGE_W);
@@ -1487,7 +1480,10 @@ async function issuePrintPdf(issue: JournalIssue, posts: Post[]): Promise<Buffer
     });
     y = rowBottom + 14;
   }
-  label(host, M, PAGE_H - 34, 7.6, { face: "SansMedium", color: ON_NAVY.soft, spacing: 0.8 });
+  // A small logo beside the address, as the plain PNG: the navy shows through the wave's curl.
+  const LOGO = 15;
+  if (logo) doc.image(logo, M, PAGE_H - 34 + 4.2 - LOGO / 2, { fit: [LOGO, LOGO] });
+  label(host, logo ? M + LOGO + 7 : M, PAGE_H - 34, 7.6, { face: "SansMedium", color: ON_NAVY.soft, spacing: 0.8 });
   label("FREE TO READ", M, PAGE_H - 34, 7.6, { face: "SansMedium", color: ON_NAVY.soft, spacing: 1.2, width: W, align: "right" });
 
   // ---------- Inside cover: about the cover, then the journal's details ----------
@@ -1560,7 +1556,6 @@ async function issuePrintPdf(issue: JournalIssue, posts: Post[]): Promise<Buffer
   const backPage = navyPage();
   doc.addNamedDestination("about-the-abyss");
   y = 150;
-  if (logo) logoMark(logo, M, y - 76, 56);
   masthead(M - 2, y, 54, ON_NAVY.text);
   y += 72;
   label(site.tagline, M, y, 14, { face: "SerifItalic", color: ON_NAVY.text });
