@@ -1462,11 +1462,9 @@ async function issuePrintPdf(issue: JournalIssue, posts: Post[]): Promise<Buffer
   label(site.supportingDescription.toUpperCase(), M, 34, 7.6, { face: "SansMedium", color: ON_NAVY.text, spacing: 1.3 });
   label(issueLine.toUpperCase(), M, 34, 7.6, { face: "SansMedium", color: ON_NAVY.text, spacing: 1.3, width: W, align: "right" });
   rule(48, 0.6, ON_NAVY.soft);
-  // The logo stands beside the name, as in the site header.
-  const LOGO = 58;
+  masthead(M - 3, 54, 70, ON_NAVY.text);
+  // The logo appears on the back page only; the cover keeps the name on its own.
   const logo = await imageBuffer("/brand/abyss-logo.png").catch(() => null);
-  if (logo) logoMark(logo, M, 66, LOGO);
-  masthead(logo ? M + LOGO + 14 : M - 3, 54, 70, ON_NAVY.text);
   label(site.tagline, M, 136, 13.5, { face: "SerifItalic", color: ON_NAVY.text });
   rule(IMAGE_H, 3, C.teal, 0, PAGE_W);
 
