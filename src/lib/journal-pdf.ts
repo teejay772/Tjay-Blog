@@ -3,7 +3,8 @@ import { unified } from "unified";
 import remarkParse from "remark-parse";
 import remarkGfm from "remark-gfm";
 import sharp from "sharp";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { upfFigureSvg } from "@/lib/upf-figures";
 import { splitContent } from "@/lib/content";
@@ -162,8 +163,35 @@ async function remoteImageBytes(source: string): Promise<Buffer | null> {
   }
 }
 
+/**
+ * sharp draws the text inside SVG figures through fontconfig on Linux. A Vercel function has
+ * almost no system fonts, so without this every figure label prints as empty boxes. Point
+ * fontconfig at the fonts bundled for the PDF (IBM Plex Sans is the figures' own font) before
+ * the first SVG is rasterized; fontconfig reads the setting once per process.
+ */
+let figureFontsReady: Promise<void> | null = null;
+function useBundledFigureFonts(): Promise<void> {
+  figureFontsReady ??= (async () => {
+    if (process.platform !== "linux" || process.env.FONTCONFIG_FILE) return;
+    const conf = path.join(os.tmpdir(), "abyss-fonts.conf");
+    await writeFile(
+      conf,
+      `<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+<fontconfig>
+  <dir>${path.join(process.cwd(), "public/fonts/pdf")}</dir>
+  <cachedir>${path.join(os.tmpdir(), "fontconfig-cache")}</cachedir>
+</fontconfig>
+`,
+    );
+    process.env.FONTCONFIG_FILE = conf;
+  })().catch(() => undefined);
+  return figureFontsReady;
+}
+
 async function imageBuffer(source: string): Promise<Buffer | null> {
   try {
+    await useBundledFigureFonts();
     let data: Buffer | null = null;
     const embedded = source.match(/^\/api\/article-figures\/(upf-[1-6])$/);
     if (embedded) {
