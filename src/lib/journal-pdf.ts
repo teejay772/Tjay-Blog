@@ -1406,7 +1406,7 @@ const STANDARDS_NOTE = "The Abyss explains published research to general readers
 const DEFAULT_EDITOR_LETTER = "Below the headlines, into the evidence. This issue brings together published articles and their sources. Read the research, consider its limits, and follow the evidence at your own pace.";
 
 /**
- * The full issue, set like a printed journal: the white cover from the website, the inside cover
+ * The full issue, set like a printed journal: a full-page photo cover, the inside cover
  * (about the cover and the journal), contents with page numbers, From the Editor, every
  * article in the single-article layout with page numbers running straight through, and
  * a back page about The Abyss.
@@ -1430,102 +1430,61 @@ async function issuePrintPdf(issue: JournalIssue, posts: Post[]): Promise<Buffer
     label("Abyss", x + the, yy, size, { face: "SerifMedium", color });
   };
 
-  // ---------- Cover: the white cover from the website, set on the whole page ----------
-  // The same parts in the same order as IssueCover: the brand and issue corners, the name,
-  // the tagline, the photo band with its color stripe and credit, the issue number beside
-  // the articles, and the footer line.
-  doc.addPage();
-  doc.rect(0, 0, PAGE_W, PAGE_H).fill("#FFFFFF");
-  const CV = { stripe: "#1B2A55", purple: "#2B0E4C", muted: "#6B645D", border: "#D8D2C5" };
+  // ---------- Cover: the photo fills the page under the masthead ----------
+  navyPage();
+  const IMAGE_H = 596;
   const coverSource = issueCoverImage(issue);
-  const isCreatinePhoto = coverSource === "/covers/creatine-crystals-urine-2019.jpg";
-  const logo = await imageBuffer("/brand/abyss-logo.png").catch(() => null);
-
-  // Top corners: two lines of small capitals on each side, the month first on the right.
-  const CORNER = 9, CORNER_LEAD = 12.6, CORNER_SPACING = 0.72, LOGO = 34;
-  let y = 52;
-  if (logo) doc.image(logo, M, y, { fit: [LOGO, LOGO] });
-  const brandX = logo ? M + LOGO + 9 : M, cornerY = y + LOGO / 2 - CORNER_LEAD + 1;
-  label("A SCIENCE JOURNAL", brandX, cornerY, CORNER, { color: C.teal, spacing: CORNER_SPACING });
-  label("FOR EVERYONE", brandX, cornerY + CORNER_LEAD, CORNER, { color: C.teal, spacing: CORNER_SPACING });
-  label(issue.label.toUpperCase(), M, cornerY, CORNER, { color: C.navy, spacing: CORNER_SPACING, width: W, align: "right" });
-  label(`VOL. ${issue.volume} · NO. ${issue.number}`, M, cornerY + CORNER_LEAD, CORNER,
-    { color: CV.muted, spacing: CORNER_SPACING, width: W, align: "right" });
-
-  // The name, centered: "The" in italic, "Abyss" upright, set a little tight as on the web.
-  const NAME = 80, NAME_SPACING = -1.6;
-  y += LOGO + 14;
-  const nameWidth = (text: string, face: string) =>
-    doc.font(face).fontSize(NAME).widthOfString(text, { characterSpacing: NAME_SPACING });
-  const theWidth = nameWidth("The ", "SerifItalic");
-  const nameX = (PAGE_W - theWidth - nameWidth("Abyss", "SerifMedium")) / 2;
-  label("The", nameX, y, NAME, { face: "SerifItalic", color: C.navy, spacing: NAME_SPACING });
-  label("Abyss", nameX + theWidth, y, NAME, { face: "SerifMedium", color: C.navy, spacing: NAME_SPACING });
-  y += NAME + 8;
-  label(site.tagline, M, y, 14, { face: "SerifItalic", color: CV.muted, width: W, align: "center" });
-
-  // The photo band: a 16% color stripe, then the photo at 4:3.
-  y += 14 + 38;
-  const STRIPE_W = W * 0.16, PHOTO_X = M + STRIPE_W, PHOTO_W = W - STRIPE_W, PHOTO_H = Math.round(PHOTO_W * 0.75);
-  const CAPTION_H = 26;
-  // The credit shrinks to fit the photo width on one line.
-  const captionSize = (text: string) => {
-    let size = 6.6;
-    while (size > 5 && doc.font("SansBold").fontSize(size).widthOfString(text, { characterSpacing: size * 0.1 }) > PHOTO_W - 24) size -= 0.2;
-    return size;
-  };
-  const bandH = PHOTO_H + (isCreatinePhoto ? CAPTION_H : 0);
-  doc.rect(M, y, STRIPE_W, bandH).fill(isCreatinePhoto ? CV.purple : CV.stripe);
   // A photo stays a JPEG in the PDF: as a PNG the cover alone would weigh several megabytes.
   const coverImage = coverSource ? await imageBuffer(coverSource) : null;
-  const cover = coverImage ? await sharp(coverImage).flatten({ background: CV.purple }).jpeg({ quality: 88 }).toBuffer() : null;
-  const firstCode = posts[0]?.articleCode;
-  const caption = [coverSource ? COVER_CREDIT[coverSource] ?? "On the cover" : "", firstCode]
-    .filter(Boolean).join(" · ").toUpperCase();
-  if (cover && isCreatinePhoto) {
-    // The whole micrograph, scale bar included, with the credit on a strip of the stripe's purple below it.
-    doc.rect(PHOTO_X, y, PHOTO_W, bandH).fill(CV.purple);
-    doc.image(cover, PHOTO_X, y, { fit: [PHOTO_W, PHOTO_H], align: "center", valign: "center" });
-    const size = captionSize(caption);
-    label(caption, PHOTO_X + 12, y + PHOTO_H + (CAPTION_H - size) / 2 - 1, size, { color: "#FFFFFF", spacing: size * 0.1 });
+  const cover = coverImage ? await sharp(coverImage).flatten({ background: C.navy }).jpeg({ quality: 88 }).toBuffer() : null;
+  if (cover) {
+    doc.save().rect(0, 0, PAGE_W, IMAGE_H).clip();
+    doc.image(cover, 0, 0, { cover: [PAGE_W, IMAGE_H], align: COVER_ALIGN[coverSource!] ?? "center", valign: "center" });
+    doc.restore();
   } else {
-    doc.save().rect(PHOTO_X, y, PHOTO_W, PHOTO_H).clip();
-    if (cover) {
-      doc.image(cover, PHOTO_X, y, { cover: [PHOTO_W, PHOTO_H], align: COVER_ALIGN[coverSource!] ?? "center", valign: "center" });
-      // A light shade along the foot keeps the white credit readable on a bright photo.
-      const shade = doc.linearGradient(0, y + PHOTO_H - 46, 0, y + PHOTO_H);
-      shade.stop(0, "#000000", 0).stop(1, "#000000", 0.45);
-      doc.rect(PHOTO_X, y + PHOTO_H - 46, PHOTO_W, 46).fill(shade);
-    } else {
-      doc.rect(PHOTO_X, y, PHOTO_W, PHOTO_H).fill(C.navy);
+    doc.save();
+    for (const scale of [1, 0.8, 0.6, 0.4]) {
+      doc.ellipse(PAGE_W * 0.62, IMAGE_H * 0.62, 190 * scale, 60 * scale).lineWidth(0.8).strokeColor(C.teal).stroke();
     }
     doc.restore();
-    if (caption) label(caption, PHOTO_X + 12, y + PHOTO_H - 18, captionSize(caption), { color: "#FFFFFF", spacing: captionSize(caption) * 0.1 });
   }
+  // A dark wash at the top keeps the masthead readable on any photo.
+  const wash = doc.linearGradient(0, 0, 0, 190);
+  wash.stop(0, C.navy, 0.92).stop(0.55, C.navy, 0.55).stop(1, C.navy, 0);
+  doc.rect(0, 0, PAGE_W, 190).fill(wash);
+  label(site.supportingDescription.toUpperCase(), M, 34, 7.6, { face: "SansMedium", color: ON_NAVY.text, spacing: 1.3 });
+  label(issueLine.toUpperCase(), M, 34, 7.6, { face: "SansMedium", color: ON_NAVY.text, spacing: 1.3, width: W, align: "right" });
+  rule(48, 0.6, ON_NAVY.soft);
+  masthead(M - 3, 54, 70, ON_NAVY.text);
+  // The logo sits small at the foot of the cover; the masthead keeps the name on its own.
+  const logo = await imageBuffer("/brand/abyss-logo.png").catch(() => null);
+  label(site.tagline, M, 136, 13.5, { face: "SerifItalic", color: ON_NAVY.text });
+  rule(IMAGE_H, 3, C.teal, 0, PAGE_W);
 
-  // The issue number beside the articles in the issue.
-  y += bandH + 40;
-  const NUMBER = 104, VOL_SIZE = 8.6;
-  const volLine = `VOL. ${issue.volume} · ${issue.label}`.toUpperCase();
-  const numberColumn = Math.max(
-    doc.font("SerifItalic").fontSize(NUMBER).widthOfString(String(issue.number).padStart(2, "0")),
-    doc.font("SansBold").fontSize(VOL_SIZE).widthOfString(volLine, { characterSpacing: 1 }),
-  );
-  label(String(issue.number).padStart(2, "0"), M - 3, y - 12, NUMBER, { face: "SerifItalic", color: C.navy });
-  label(volLine, M, y + NUMBER * 0.74, VOL_SIZE, { color: CV.muted, spacing: 1 });
-  const articleX = M + numberColumn + 28, articleW = M + W - articleX;
-  let articleY = y + 2;
-  for (const post of posts) {
-    label((post.articleType || "Research article").toUpperCase(), articleX, articleY, VOL_SIZE, { color: C.teal, spacing: 1.2 });
-    const title = layout([{ text: post.title, face: "Serif" }], 17, articleW, C.ink);
-    articleY = drawLines(title, articleX, articleY + 15, 17, 22) + 20;
+  let y = IMAGE_H + 12;
+  const credit = coverSource ? COVER_CREDIT[coverSource] : undefined;
+  if (credit) label(credit, M, y, 6.8, { face: "Sans", color: ON_NAVY.soft, spacing: 0.3 });
+  y += 24;
+  if (issue.coverTitle?.trim()) {
+    y = drawLines(layout([{ text: issue.coverTitle.trim(), face: "SerifMedium" }], 25, W, ON_NAVY.text), M, y, 25, 28) + 14;
   }
-
-  // The footer line, as on the web cover.
-  const FOOT_Y = PAGE_H - 46;
-  rule(FOOT_Y - 10, 0.75, CV.border);
-  label("THE RESEARCH YOU NEED TO MAKE INFORMED DECISIONS", M, FOOT_Y, 7, { face: "Sans", color: CV.muted, spacing: 0.42 });
-  label("SOURCED TO PEER-REVIEWED RESEARCH", M, FOOT_Y, 7, { face: "Sans", color: CV.muted, spacing: 0.42, width: W, align: "right" });
+  // Cover lines: every article in the issue, two to a row.
+  const COLUMN_GAP = 26, COLUMN_W = posts.length > 1 ? (W - COLUMN_GAP) / 2 : W;
+  for (let row = 0; row < posts.length; row += 2) {
+    let rowBottom = y;
+    posts.slice(row, row + 2).forEach((post, column) => {
+      const x = M + column * (COLUMN_W + COLUMN_GAP);
+      label((post.articleType || "Research article").toUpperCase(), x, y, 7.4, { color: ON_NAVY.accent, spacing: 1.1 });
+      const title = layout([{ text: post.title, face: "SerifMedium" }], 15, COLUMN_W, ON_NAVY.text);
+      rowBottom = Math.max(rowBottom, drawLines(title, x, y + 13, 15, 18.5));
+    });
+    y = rowBottom + 14;
+  }
+  // A small logo beside the address, as the plain PNG: the navy shows through the wave's curl.
+  const LOGO = 15;
+  if (logo) doc.image(logo, M, PAGE_H - 34 + 4.2 - LOGO / 2, { fit: [LOGO, LOGO] });
+  label(host, logo ? M + LOGO + 7 : M, PAGE_H - 34, 7.6, { face: "SansMedium", color: ON_NAVY.soft, spacing: 0.8 });
+  label("FREE TO READ", M, PAGE_H - 34, 7.6, { face: "SansMedium", color: ON_NAVY.soft, spacing: 1.2, width: W, align: "right" });
 
   // ---------- Inside cover: about the cover, then the journal's details ----------
   const insideCover = paperPage();
