@@ -18,6 +18,11 @@ export function issueCoverImage(issue: Issue) {
   return issue.coverImage || (isFirstIssue(issue) ? "/covers/insulin-crystals.webp" : null);
 }
 
+const GENERIC_COVER_LINES = new Set([
+  "This month’s research and articles.",
+  "The issue cover introduces this month’s research and articles.",
+]);
+
 export function issueCoverDescription(issue: Issue) {
   if (issue.year === 2026 && issue.month === 11 &&
       issue.volume === 1 && issue.number === 2) {
@@ -39,10 +44,9 @@ export function archiveCoverText(issue: Issue): { title: string; text: string } 
   const title = issue.coverTitle?.trim() ?? "";
   const description = issueCoverDescription(issue);
 
-  // TODO(human): decide what the Archive tile shows from `description`.
-  // It can be the general fallback ("This month’s research and articles.") when an issue has
-  // no text of its own, and the insulin issue's text ends with "Credit: Antonio Romero / ...".
-  const text = description;
+  // The general fallback lines say nothing about a cover, so the tile shows no text instead.
+  // Image credits stay: the credit belongs wherever the picture is shown.
+  const text = GENERIC_COVER_LINES.has(description) ? "" : description;
 
   return { title, text };
 }
