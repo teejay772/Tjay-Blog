@@ -1600,7 +1600,6 @@ async function issuePrintPdf(issue: JournalIssue, posts: Post[]): Promise<Buffer
     y += 18;
     rule(y - 4);
   };
-  frontEntry("About the cover", insideCover, "about-the-cover");
   frontEntry("From the Editor", editorPage, "from-the-editor");
   y += 14;
   label("ARTICLES", M, y, 7.6, { color: C.muted, spacing: 1.1 });
@@ -1620,8 +1619,6 @@ async function issuePrintPdf(issue: JournalIssue, posts: Post[]): Promise<Buffer
     y += 22;
   }
   frontEntry("About The Abyss", backPage, "about-the-abyss");
-  doc.switchToPage(insideCover);
-  doc.addNamedDestination("about-the-cover", "XYZ", 0, PAGE_H, null);
 
   // ---------- Running heads and folios ----------
   const imprint = issueImprint(host, issue);
