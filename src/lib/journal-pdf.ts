@@ -936,7 +936,19 @@ async function articlePrintPdf(post: Post, issue?: JournalIssue): Promise<Buffer
 
   // ---------- Pages ----------
   let y = FIRST_TOP, pageTop = FIRST_TOP;
-  const newPage = () => { doc.addPage(); y = TOP; pageTop = TOP; };
+  const logo = await imageBuffer("/brand/abyss-logo.png").catch(() => null);
+  const PAGE_H = 841.89;
+  // Watermark: a line of small type running up the outer margin of every page,
+  // clear of the text and figures. Drawn first, so it sits behind everything.
+  const drawWatermark = () => {
+    doc.save();
+    doc.rotate(-90, { origin: [PAGE_W - 22, PAGE_H / 2] });
+    doc.font("SansMedium").fontSize(6.8).fillColor(C.muted).fillOpacity(0.75)
+      .text(`${site.name.toUpperCase()}  ·  ${site.supportingDescription.toUpperCase()}  ·  ${host.toUpperCase()}`,
+        PAGE_W - 22 - 300, PAGE_H / 2 - 3, { width: 600, align: "center", characterSpacing: 1.2, lineBreak: false });
+    doc.restore();
+  };
+  const newPage = () => { doc.addPage(); drawWatermark(); y = TOP; pageTop = TOP; };
   const atTop = () => y <= pageTop + 0.5;
 
   // Figures and charts never split. One that does not fit waits for the next
@@ -974,10 +986,8 @@ async function articlePrintPdf(post: Post, issue?: JournalIssue): Promise<Buffer
   // Page one: masthead, title, article facts.
   newPage();
   y = pageTop = FIRST_TOP;
-  try {
-    const logo = await imageBuffer("/brand/abyss-logo.png");
-    if (logo) doc.image(logo, M, y, { fit: [22, 22] });
-  } catch { /* The name remains as a text masthead if the logo is absent. */ }
+  // The name remains as a text masthead if the logo is absent.
+  if (logo) doc.image(logo, M, y, { fit: [22, 22] });
   label(site.name, M + 29, y + 4, 15, { face: "SerifItalic", color: C.navy });
   const issueLine = issue ? `Vol. ${issue.volume} · No. ${issue.number} · ${issue.label}` : site.name;
   label(issueLine.toUpperCase(), M, y + 1, 7.4, { face: "Sans", spacing: 0.37, width: W, align: "right" });
