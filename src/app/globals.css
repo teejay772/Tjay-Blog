@@ -225,7 +225,9 @@
 .cover-topline { display: flex; align-items: start; justify-content: space-between; gap: 6px; font-size: 7.5px; line-height: 1.4; }
 .cover-brand { display: flex; align-items: center; gap: 6px; }
 .cover-brand span { font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--brand); }
-.cover-date { text-align: right; color: var(--muted-foreground); }
+/* The issue corner mirrors the brand corner: two lines of the same small capitals, the month first. */
+.cover-date { text-align: right; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted-foreground); }
+.cover-date-month { color: var(--navy); }
 .cover-name { font-family: var(--font-serif); text-align: center; font-weight: 500; font-size: 46px; font-size: 14cqw; letter-spacing: -.02em; margin-top: 8px; line-height: 1; color: var(--navy); }
 .cover-name i { font-weight: 400; }
 .cover-subtitle { font-family: var(--font-serif); font-style: italic; text-align: center; font-size: 9px; margin-top: 5px; color: var(--muted-foreground); }

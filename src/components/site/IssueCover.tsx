@@ -18,7 +18,7 @@ export function IssueCover({ issue, variant = "standard", current = false }: {
           <Image src="/brand/abyss-logo.png" alt="" width={24} height={24} />
           <span>A science journal<br />for everyone</span>
         </div>
-        <p className="cover-date">Volume {issue.volume}, Number {issue.number},<br />{issue.label}</p>
+        <p className="cover-date"><span className="cover-date-month">{issue.label}</span><br />Vol. {issue.volume} · No. {issue.number}</p>
       </div>
       <p className="cover-name"><i>The</i> Abyss</p>
       <p className="cover-subtitle">Below the headlines, into the evidence.</p>
