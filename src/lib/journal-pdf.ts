@@ -1103,8 +1103,10 @@ async function articlePrintPdf(post: Post, issue?: JournalIssue): Promise<Buffer
     figureNumber = numbered ? Number(numbered[1]) : figureNumber + 1;
     const number = figureNumber;
     let heading = numbered ? tidy(piece.alt).slice(numbered[0].length) : tidy(piece.alt);
-    let body = tidy(piece.title);
-    if (body && heading && body.toLowerCase().startsWith(heading.toLowerCase())) body = body.slice(heading.length).trim();
+    // The description may repeat the "Figure N." label and the title; print them once.
+    let body = tidy(piece.title).replace(/^Figure\s+\d+[.:]?\s*/i, "");
+    const bare = heading.replace(/[.?!]+$/, "");
+    if (body && bare && body.toLowerCase().startsWith(bare.toLowerCase())) body = body.slice(bare.length).replace(/^[.?!:]*\s*/, "");
     if (heading && !/[.?!]$/.test(heading)) heading += ".";
     const caption = layout([
       ...(heading ? [{ text: heading + " ", face: "SansBold", color: C.navy }] : []),
