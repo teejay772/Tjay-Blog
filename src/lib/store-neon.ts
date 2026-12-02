@@ -269,14 +269,12 @@ export async function saveIssue(input: Issue, postIds: string[]) {
     throw new Error("Article numbers must be unique. Check the assigned articles before saving.");
   }
 
-  // The schema lives outside this repo; add the cover title column on first use. Idempotent.
-  await sql`ALTER TABLE issues ADD COLUMN IF NOT EXISTS cover_title text NOT NULL DEFAULT ''`;
   await sql`INSERT INTO issues (
       id, volume, number, month, year, cover_image, editor_letter, editor_name,
-      cover_title, cover_description, full_issue_pdf, status, upcoming_articles
+      cover_description, full_issue_pdf, status, upcoming_articles
     ) VALUES (
       ${input.id}, ${input.volume}, ${input.number}, ${input.month}, ${input.year},
-      ${input.coverImage}, ${input.editorLetter}, ${input.editorName}, ${input.coverTitle ?? ""}, ${input.coverDescription},
+      ${input.coverImage}, ${input.editorLetter}, ${input.editorName}, ${input.coverDescription},
       ${input.fullIssuePdf}, ${input.status}, ${JSON.stringify(input.upcomingArticles ?? [])}::jsonb
     )
     ON CONFLICT (id) DO UPDATE SET
@@ -287,11 +285,20 @@ export async function saveIssue(input: Issue, postIds: string[]) {
       cover_image = EXCLUDED.cover_image,
       editor_letter = EXCLUDED.editor_letter,
       editor_name = EXCLUDED.editor_name,
-      cover_title = EXCLUDED.cover_title,
       cover_description = EXCLUDED.cover_description,
       full_issue_pdf = EXCLUDED.full_issue_pdf,
       status = EXCLUDED.status,
       upcoming_articles = EXCLUDED.upcoming_articles`;
+
+  // The cover title column is newer than the schema, which lives outside this repo. Add it on
+  // first use and write the title separately, so a database that refuses the change still
+  // saves everything else about the issue.
+  try {
+    await sql`ALTER TABLE issues ADD COLUMN IF NOT EXISTS cover_title text NOT NULL DEFAULT ''`;
+    await sql`UPDATE issues SET cover_title = ${input.coverTitle ?? ""} WHERE id = ${input.id}`;
+  } catch (error) {
+    console.error("Could not save the issue cover title", error);
+  }
 
   for (const post of nextPosts) {
     await sql`UPDATE articles
