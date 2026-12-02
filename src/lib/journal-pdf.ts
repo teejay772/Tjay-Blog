@@ -1517,11 +1517,6 @@ async function issuePrintPdf(issue: JournalIssue, posts: Post[]): Promise<Buffer
       M + 110, y + 6.5, 9.2, 12.6) + 7;
   }
   rule(y);
-  y += 14;
-  drawLines(layout([{
-    text: `Not medical advice. The articles explain published research for a general audience and are for information only. © ${issue.year} ${site.name}. Free to read.`,
-    face: "Sans",
-  }], 8.6, W, C.muted), M, y, 8.6, 12.4);
 
   // ---------- Contents: reserved now, filled in once every page number is known ----------
   const contentsPage = paperPage();
