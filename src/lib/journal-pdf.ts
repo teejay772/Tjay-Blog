@@ -13,7 +13,7 @@ import { extractHeadings } from "@/lib/headings";
 import { CITATIONS_BY_SLUG } from "@/lib/citations";
 import { formatDate, publicationUrl, site } from "@/lib/site";
 import { issuePath, type JournalIssue } from "@/lib/issues";
-import { issueCoverImage, issueCoverDescription } from "@/lib/issue-cover";
+import { issueCoverImage, issueCoverDescription, issueCoverCredit, issueCoverAlign } from "@/lib/issue-cover";
 import { EVIDENCE_STAGES, type EvidenceLadder, type Post } from "@/lib/types";
 
 type Node = {
@@ -1393,15 +1393,6 @@ async function drawArticle(doc: PrintDoc, kit: PrintKit, post: Post, issue?: Jou
 // ---------- Full issue: the journal as one printed volume ----------
 // Type colors on the navy cover and back page.
 const ON_NAVY = { text: "#FFFFFF", soft: "#C3CBDD", accent: "#8ED1CC" };
-// A cover photo that carries a detail near one edge (a scale bar) is cropped from that side.
-const COVER_ALIGN: Record<string, "center" | "right"> = {
-  "/covers/creatine-crystals-urine-2019.jpg": "right",
-};
-// The short credit printed on the cover; the full text about the cover is on the inside cover.
-const COVER_CREDIT: Record<string, string> = {
-  "/covers/creatine-crystals-urine-2019.jpg": "On the cover · Creatine crystals in urine · © 2019 International Society of Nephrology",
-  "/covers/insulin-crystals.webp": "On the cover · Crystals of insulin · Antonio Romero / Science Photo Library",
-};
 const STANDARDS_NOTE = "The Abyss explains published research to general readers. It does not conduct original research, and nothing it publishes is medical advice. Every factual claim in an article is tied to a published source, and each article closes with a numbered, linked reference list. Before publication, each article is checked line by line against its sources by a second reader. When we get something wrong, we correct it in place and add a dated note.";
 const DEFAULT_EDITOR_LETTER = "Below the headlines, into the evidence. This issue brings together published articles and their sources. Read the research, consider its limits, and follow the evidence at your own pace.";
 
@@ -1439,7 +1430,7 @@ async function issuePrintPdf(issue: JournalIssue, posts: Post[]): Promise<Buffer
   const cover = coverImage ? await sharp(coverImage).flatten({ background: C.navy }).jpeg({ quality: 88 }).toBuffer() : null;
   if (cover) {
     doc.save().rect(0, 0, PAGE_W, IMAGE_H).clip();
-    doc.image(cover, 0, 0, { cover: [PAGE_W, IMAGE_H], align: COVER_ALIGN[coverSource!] ?? "center", valign: "center" });
+    doc.image(cover, 0, 0, { cover: [PAGE_W, IMAGE_H], align: issueCoverAlign(issue), valign: "center" });
     doc.restore();
   } else {
     doc.save();
@@ -1462,7 +1453,7 @@ async function issuePrintPdf(issue: JournalIssue, posts: Post[]): Promise<Buffer
   rule(IMAGE_H, 3, C.teal, 0, PAGE_W);
 
   let y = IMAGE_H + 12;
-  const credit = coverSource ? COVER_CREDIT[coverSource] : undefined;
+  const credit = issueCoverCredit(issue);
   if (credit) label(credit, M, y, 6.8, { face: "Sans", color: ON_NAVY.soft, spacing: 0.3 });
   y += 24;
   if (issue.coverTitle?.trim()) {

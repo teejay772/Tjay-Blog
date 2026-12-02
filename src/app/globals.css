@@ -221,57 +221,36 @@
 .current-issue-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 14px; color: var(--muted-foreground); }
 .issue-badge, .archive-current-label { color: white; background: var(--navy); text-transform: uppercase; padding: 6px 12px; font-size: 12px; font-weight: 600; letter-spacing: .12em; }
 .issue-contents-heading { margin: 20px 0 8px; font-family: var(--font-serif); font-size: 40px; color: var(--navy); }
-.issue-cover { container-type: inline-size; position: relative; background: white; color: var(--foreground); box-shadow: 0 1px 2px #141a2e14, 0 12px 32px #141a2e1f; padding: 16px 16px 18px; overflow: hidden; }
-.cover-topline { display: flex; align-items: start; justify-content: space-between; gap: 6px; font-size: 7.5px; line-height: 1.4; }
-.cover-brand { display: flex; align-items: center; gap: 6px; }
-.cover-brand span { font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--brand); }
-/* The issue corner mirrors the brand corner: two lines of the same small capitals, the month first. */
-.cover-date { text-align: right; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted-foreground); }
-.cover-date-month { color: var(--navy); }
-.cover-name { font-family: var(--font-serif); text-align: center; font-weight: 500; font-size: 46px; font-size: 14cqw; letter-spacing: -.02em; margin-top: 8px; line-height: 1; color: var(--navy); }
-.cover-name i { font-weight: 400; }
-.cover-subtitle { font-family: var(--font-serif); font-style: italic; text-align: center; font-size: 9px; margin-top: 5px; color: var(--muted-foreground); }
-.cover-art { display: flex; height: 140px; margin-top: 16px; }
-.cover-color { width: 20%; flex-shrink: 0; background: #1b2a55; }
-.cover-photo { flex: 1; min-width: 0; position: relative; overflow: hidden; }
-/* The November 1853 plate is a physically cropped Fig. 1–2 image.
-   Letterbox it when a cover card has a squarer aspect ratio, rather than
-   object-cover cropping off the crystal circles and figure labels. */
-.cover-photo-plate {
-  background: #fffedf;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-/* The same shared cover renders on Home, Issue, full Cover and Archive.
-   Preserve the entire baked Fig. 1–2 image at every aspect ratio. */
-.cover-photo-plate > img,
-.cover-photo-plate > span > img {
-  object-fit: contain !important;
-  object-position: center center !important;
-}
-.cover-photo-plate .cover-caption {
-  pointer-events: none;
-}
-.cover-photo-plate .cover-caption {
-  color: #17213b;
-  text-shadow: none;
-  background: rgba(255, 254, 223, 0.9);
-  width: fit-content;
-  max-width: calc(100% - 16px);
-  padding: 2px 5px;
-}
-.cover-abstract { width: 100%; height: 100%; background: var(--deep-navy); }
-.cover-caption { position: absolute; bottom: 8px; left: 8px; right: 8px; z-index: 1; font-size: 5.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: white; text-shadow: 0 1px 3px #0009; }
-.cover-contents { display: flex; gap: 14px; margin-top: 16px; align-items: start; }
-.cover-issue-number { flex-shrink: 0; max-width: 30%; }
-.cover-number { display: block; font-family: var(--font-serif); font-style: italic; font-size: 58px; line-height: .85; color: var(--navy); }
-.cover-issue-number p { margin-top: 5px; font-size: 5.5px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--muted-foreground); }
-.cover-articles { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.cover-article-type { font-size: 5.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--brand); }
-.cover-articles p { margin-top: 1px; font-family: var(--font-serif); font-size: 10px; line-height: 1.3; }
-.cover-footer { margin-top: 14px; padding-top: 6px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; gap: 12px; font-size: 5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted-foreground); }
-.cover-footer span { max-width: 60%; }
+/* Issue cover: page 1 of the full issue PDF (A4, 595.28 × 841.89 pt) drawn in HTML.
+   Every length is a share of the cover's width, so 1 pt on the PDF page is 0.168cqw.
+   The numbers follow issuePrintPdf() in src/lib/journal-pdf.ts; change both together. */
+.issue-cover { container-type: inline-size; position: relative; aspect-ratio: 595.28 / 841.89; overflow: hidden; background: #0e1c3b; color: #fff; font-family: var(--font-sans); box-shadow: 0 1px 2px #141a2e14, 0 12px 32px #141a2e1f; }
+.issue-cover p { margin: 0; }
+.ic-photo { position: absolute; top: 0; left: 0; right: 0; height: 100.62cqw; overflow: hidden; border-bottom: .504cqw solid #2c797c; }
+.ic-abstract { position: absolute; inset: 0; background: #0e1c3b; }
+/* A dark wash at the top keeps the masthead readable on any photo. */
+.ic-wash { position: absolute; top: 0; left: 0; right: 0; height: 31.92cqw; background: linear-gradient(to bottom, rgb(14 28 59 / .92) 0%, rgb(14 28 59 / .55) 55%, rgb(14 28 59 / 0) 100%); }
+.ic-topline { position: absolute; top: 5.71cqw; left: 8.06cqw; right: 8.06cqw; display: flex; justify-content: space-between; gap: 2cqw; font-size: 1.277cqw; line-height: 1; font-weight: 500; letter-spacing: .218cqw; text-transform: uppercase; white-space: nowrap; }
+.ic-topline::after { content: ""; position: absolute; left: 0; right: 0; top: 2.354cqw; height: max(1px, .1cqw); background: #c3cbdd; }
+.ic-name { position: absolute; top: 8.82cqw; left: 7.56cqw; font-family: var(--font-serif); font-size: 11.76cqw; line-height: 1; font-weight: 500; white-space: nowrap; }
+.ic-name i { font-weight: 400; }
+.ic-tagline { position: absolute; top: 22.85cqw; left: 8.06cqw; font-family: var(--font-serif); font-style: italic; font-size: 2.268cqw; line-height: 1; }
+.ic-credit { position: absolute; top: 102.14cqw; left: 8.06cqw; right: 8.06cqw; font-size: 1.142cqw; line-height: 1; letter-spacing: .05cqw; color: #c3cbdd; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ic-lines { position: absolute; top: 106.17cqw; left: 8.06cqw; right: 8.06cqw; }
+.ic-cover-title { margin-bottom: 2.35cqw !important; font-family: var(--font-serif); font-size: 4.2cqw; line-height: 1.12; font-weight: 500; }
+/* Cover lines: every article in the issue, two to a row. */
+.ic-articles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 4.37cqw; row-gap: 2.35cqw; }
+.ic-articles:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
+.ic-type { display: block; font-size: 1.243cqw; line-height: 1; font-weight: 600; letter-spacing: .185cqw; text-transform: uppercase; color: #8ed1cc; }
+.ic-articles p { margin-top: .94cqw; font-family: var(--font-serif); font-size: 2.52cqw; line-height: 1.233; font-weight: 500; }
+.ic-foot { position: absolute; top: 135.72cqw; left: 8.06cqw; right: 8.06cqw; display: flex; justify-content: space-between; align-items: center; font-size: 1.277cqw; line-height: 1; font-weight: 500; color: #c3cbdd; }
+.ic-foot span { display: inline-flex; align-items: center; gap: 1.18cqw; letter-spacing: .134cqw; }
+.ic-foot span:last-child { letter-spacing: .2cqw; text-transform: uppercase; }
+.ic-foot img { width: 2.52cqw; height: 2.52cqw; }
+.issue-cover-archive { box-shadow: 0 8px 24px #141a2e1a; }
+.issue-cover-archive .ic-foot { display: none; }
+.issue-cover .archive-current-label { bottom: 0; background: #fff; color: #0e1c3b; }
+.issue-cover-full { max-width: 680px; margin: 0 auto; }
 .journal-entry { padding: 24px 0; border-bottom: 1px solid var(--border); }
 .issue-contents-compact .journal-entry:first-child { border-top: 1px solid var(--border); }
 .journal-site .journal-kicker, .journal-theme .journal-kicker { color: var(--brand); font-family: var(--font-sans); font-size: 12px; font-weight: 600; letter-spacing: .14em; }
@@ -292,11 +271,6 @@
 .archive-heading h2 { font-family: var(--font-serif); font-size: 52px; }
 .archive-heading a { font-size: 14px; }
 .archive-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px; }
-.issue-cover.issue-cover-archive { padding: 18px 0 42px; min-height: 0; box-shadow: 0 8px 24px #141a2e1a; }
-.issue-cover-archive :is(.cover-topline, .cover-subtitle, .cover-contents, .cover-footer, .cover-caption) { display: none; }
-.issue-cover-archive .cover-name { margin-top: 0; font-size: 34px; }
-/* Archive image bands share the same aspect ratio; both use a 16% color stripe. */
-.issue-cover-archive .cover-art { height: auto; aspect-ratio: 5 / 3; margin-top: 14px; }
 .archive-current-label { position: absolute; left: 0; bottom: 8px; font-size: 11px; padding: 8px 14px; }
 .archive-item h3 { text-align: center; font-size: 18px; font-weight: 600; margin-top: 20px; line-height: 1.6; }
 .archive-item > p { text-align: center; font-size: 16px; font-weight: 600; line-height: 1.6; }
@@ -372,23 +346,6 @@
 .about-the-cover .issue-citation { font-family: var(--font-sans); font-size: 12px; color: var(--muted-foreground); }
 .cover-page { padding-top: 32px; padding-bottom: 64px; }
 .cover-page-nav { margin-bottom: 24px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; font-size: 14px; }
-.issue-cover-full { padding: 48px 0 44px; box-shadow: none; }
-.issue-cover-full .cover-topline { padding: 0 32px; font-size: 13px; }
-.issue-cover-full .cover-brand { gap: 14px; }
-.issue-cover-full .cover-brand img { width: 58px; height: 58px; }
-.issue-cover-full .cover-name { margin-top: 18px; font-size: clamp(64px, 11vw, 148px); }
-.issue-cover-full .cover-subtitle { margin-top: 14px; font-size: 22px; }
-.issue-cover-full .cover-art { margin-top: 44px; height: clamp(280px, 30vw, 420px); }
-.issue-cover-full .cover-caption { left: 24px; bottom: 18px; font-size: 12px; }
-.issue-cover-full .cover-contents { gap: 48px; padding: 56px 32px 0; }
-.issue-cover-full .cover-issue-number { width: 220px; }
-.issue-cover-full .cover-number { font-size: clamp(120px, 15vw, 196px); }
-.issue-cover-full .cover-issue-number p { margin-top: 18px; font-size: 13px; }
-.issue-cover-full .cover-articles { gap: 28px; }
-.issue-cover-full .cover-article-type { font-size: 12px; }
-.issue-cover-full .cover-articles p { margin-top: 4px; font-size: 24px; }
-.cover-article-code { font-family: var(--font-sans); font-size: 13px; font-weight: 600; color: var(--brand); }
-.issue-cover-full .cover-footer { margin: 48px 32px 0; padding-top: 18px; font-size: 11px; }
 
 .journal-article-grid {
   display: grid;
@@ -528,8 +485,6 @@
   .archive-grid { gap: 20px; }
   .archive-item h3 { font-size: 15px; }
   .archive-item > p { font-size: 13px; }
-  .issue-cover-archive .cover-name { font-size: 28px; }
-  .issue-cover-archive { padding-bottom: 62px; }
   .archive-current-label { font-size: 8px; padding: 8px; }
   .newsletter-inner { padding-top: 40px; padding-bottom: 40px; gap: 28px; }
   .journal-newsletter h2 { font-size: 34px; }
@@ -540,14 +495,6 @@
   .issue-contents-table .journal-entry { flex-direction: column; gap: 8px; }
   .issue-contents-table .journal-entry-meta { text-align: left; }
   .about-the-cover { padding: 24px; }
-  .issue-cover-full .cover-topline { padding: 0 20px; font-size: 9px; }
-  .issue-cover-full .cover-brand img { width: 40px; height: 40px; }
-  .issue-cover-full .cover-subtitle { font-size: 17px; }
-  .issue-cover-full .cover-caption { font-size: 9px; left: 12px; }
-  .issue-cover-full .cover-contents { flex-direction: column; padding: 32px 20px 0; gap: 28px; }
-  .issue-cover-full .cover-issue-number { max-width: 100%; width: auto; }
-  .issue-cover-full .cover-footer { margin: 32px 20px 0; flex-direction: column; }
-  .cover-footer span { max-width: 100%; }
 }
 @media (max-width: 359px) { .archive-grid { grid-template-columns: 1fr; } }
 @media (max-width: 980px) {
@@ -794,88 +741,3 @@
   letter-spacing: .1em;
   text-transform: uppercase;
 }
-
-
-/* Issue 02 (November 2026): preserve the entire 1536×1147 microscope
-   photograph, including its bottom-right scale bar, across Home, Issue,
-   full-size Cover and Archive. Only this issue's cover changes. */
-.issue-cover .cover-art.cover-art-creatine {
-  height: auto;
-  align-items: stretch;
-}
-.cover-art-creatine .cover-color {
-  background: #2b0e4c; /* deep purple editorial stripe */
-}
-.cover-art-creatine .cover-photo-creatine {
-  display: block;
-  background: #2b0e4c;
-}
-.cover-art-creatine .cover-photo-creatine-image {
-  display: block;
-  width: 100%;
-  height: auto;
-  max-height: none;
-  object-fit: contain;
-  object-position: center center;
-}
-.cover-art-creatine .cover-photo-creatine .cover-caption {
-  position: static;
-  display: block;
-  width: 100%;
-  max-width: none;
-  color: #fff;
-  background: #2b0e4c;
-  text-shadow: none;
-  padding: 7px 10px;
-  font-weight: 600;
-  line-height: 1.4;
-  letter-spacing: 0.1em;
-  pointer-events: none;
-}
-.issue-cover-full .cover-art-creatine .cover-photo-creatine .cover-caption {
-  padding: 12px 20px;
-  font-size: 11px;
-}
-.issue-cover-archive .cover-art-creatine .cover-photo-creatine .cover-caption {
-  display: none;
-}
-/* Archive covers must share one image-band height: the natural-height
-   November photo must not make No. 2 taller than No. 1. Preserve the
-   full micrograph inside that band (no cropping of the 50 µm scale bar). */
-.issue-cover.issue-cover-archive .cover-art.cover-art-creatine {
-  height: auto;
-  aspect-ratio: 5 / 3;
-}
-.issue-cover-archive .cover-art-creatine .cover-photo-creatine {
-  height: 100%;
-  min-height: 0;
-}
-.issue-cover-archive .cover-art-creatine .cover-photo-creatine-image {
-  width: 100%;
-  height: 100%;
-  max-height: 100%;
-  object-fit: contain;
-  object-position: center;
-}
-
-@media (max-width: 520px) {
-  .issue-cover-full .cover-art-creatine .cover-photo-creatine .cover-caption {
-    padding: 7px 9px;
-    font-size: 8px;
-    line-height: 1.45;
-  }
-}
-
-/* Same exact card geometry for October and November on both archive
-   layouts. The November photo is contained in a 4:3-shaped photo pane,
-   not stretched or surrounded by oversized purple gutters. */
-.issue-cover.issue-cover-archive .cover-art .cover-photo { height: 100%; min-width: 0; }
-.issue-cover.issue-cover-archive .cover-art-creatine .cover-photo-creatine-archive-image {
-  object-fit: contain !important;
-  object-position: center center !important;
-}
-/* Consistent 16% color stripe on the archive, homepage, issue and full-size
-   cover. The image's aspect ratio and the captions are unchanged. */
-.issue-cover .cover-art .cover-color { width: 16%; }
-.issue-cover.issue-cover-archive .cover-art .cover-color { width: 16%; }
-.issue-cover.issue-cover-full .cover-art-creatine .cover-color { width: 16%; }

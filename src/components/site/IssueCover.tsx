@@ -1,77 +1,63 @@
 import Image from "next/image";
 import type { JournalIssue } from "@/lib/issues";
-import { issueCoverImage, issueCoverDescription } from "@/lib/issue-cover";
-import { CoverMedia } from "@/components/site/CoverMedia";
+import { issueCoverImage, issueCoverDescription, issueCoverCredit, issueCoverAlign } from "@/lib/issue-cover";
 
+/**
+ * The issue cover, drawn like page 1 of the full issue PDF: the photo fills the top of a navy
+ * A4 page under the masthead, then the credit, the cover lines and the foot. Every size is a
+ * share of the cover's width (cqw), so the archive tile, the issue page and the full-size
+ * cover are the same page at different scales. Keep it in step with issuePrintPdf().
+ */
 export function IssueCover({ issue, variant = "standard", current = false }: {
   issue: JournalIssue;
   variant?: "standard" | "archive" | "full";
   current?: boolean;
 }) {
   const image = issueCoverImage(issue);
-  const isCroppedPlate = image === "/covers/creatine-figures-1-2.jpg";
-  const isCreatinePhoto = image === "/covers/creatine-crystals-urine-2019.jpg";
+  const credit = issueCoverCredit(issue);
+  const coverTitle = issue.coverTitle?.trim();
+  const lines = [
+    ...issue.posts.map((post) => ({ key: post.id, type: post.articleType, title: post.title })),
+    ...(issue.upcomingArticles ?? []).map((post) => ({ key: post.articleCode, type: post.articleType, title: post.title })),
+  ];
+  const sizes = variant === "full" ? "(max-width: 700px) 100vw, 680px"
+    : variant === "archive" ? "(max-width: 767px) 50vw, 280px" : "(max-width: 767px) 90vw, 360px";
   return (
     <div className={`issue-cover issue-cover-${variant}`}>
-      <div className="cover-topline">
-        <div className="cover-brand">
-          <Image src="/brand/abyss-logo.png" alt="" width={24} height={24} />
-          <span>A science journal<br />for everyone</span>
-        </div>
-        <p className="cover-date"><span className="cover-date-month">{issue.label}</span><br />Vol. {issue.volume} · No. {issue.number}</p>
+      <div className="ic-photo">
+        {image ? (
+          <Image
+            src={image}
+            alt={issueCoverDescription(issue)}
+            fill
+            sizes={sizes}
+            priority={variant !== "archive"}
+            unoptimized={image.endsWith(".svg") || image.startsWith("/uploads/") || image.startsWith("/api/uploads/")}
+            style={{ objectFit: "cover", objectPosition: issueCoverAlign(issue) === "right" ? "right center" : "center" }}
+          />
+        ) : <div className="ic-abstract" />}
+        <div className="ic-wash" />
       </div>
-      <p className="cover-name"><i>The</i> Abyss</p>
-      <p className="cover-subtitle">Below the headlines, into the evidence.</p>
-      <div className={`cover-art${isCreatinePhoto ? " cover-art-creatine" : ""}`}>
-        <div className="cover-color" />
-        <div className={`cover-photo${isCroppedPlate ? " cover-photo-plate" : ""}${isCreatinePhoto ? " cover-photo-creatine" : ""}`}>
-          {isCreatinePhoto && variant === "archive" ? (
-            <Image
-              src={image}
-              alt="Creatine crystals in urine, including the original 50 micrometre scale bar"
-              fill
-              sizes="(max-width: 560px) 280px, (max-width: 1023px) 200px, 260px"
-              className="cover-photo-creatine-archive-image"
-              style={{ objectFit: "contain", objectPosition: "center" }}
-            />
-          ) : isCreatinePhoto ? (
-            <Image
-              src={image}
-              alt="Creatine crystals in urine, photographed through a microscope, including the 50 micrometre scale bar"
-              width={1536}
-              height={1147}
-              className="cover-photo-creatine-image"
-              sizes={variant === "full" ? "(max-width: 1200px) 80vw, 900px" : "(max-width: 767px) 80vw, 360px"}
-              priority
-            />
-          ) : image ? (
-            <CoverMedia
-              src={image}
-              alt={issueCoverDescription(issue)}
-              className={isCroppedPlate ? "object-contain" : undefined}
-              priority={variant !== "archive"}
-              sizes={variant === "full" ? "(max-width: 1200px) 80vw, 900px" : "(max-width: 767px) 80vw, 360px"}
-            />
-          ) : <div className="cover-abstract" />}
-          {image === "/covers/insulin-crystals.webp" && <span className="cover-caption">On the cover · Crystals of insulin · {variant === "full" && "Antonio Romero / Science Photo Library · "}{issue.posts[0]?.articleCode}</span>}
-          {image === "/covers/creatine-figures-1-2.jpg" && <span className="cover-caption">On the cover · Creatine and creatinine, 1853 · {variant === "full" && "Otto Funke / Wellcome Collection · "}AB-0201</span>}
-          {isCreatinePhoto && <span className="cover-caption">On the cover · {variant === "full" ? "Creatine crystals found in a patient's urine" : "Creatine crystals in urine"} · {variant === "full" ? "Adapted from Kidney International 97:1307–1308, LivrozET et al., © 2019" : "© 2019 International Society of Nephrology"} · AB-0201</span>}
-        </div>
+      <div className="ic-topline">
+        <span>A science journal for everyone</span>
+        <span>Vol. {issue.volume} · No. {issue.number} · {issue.label}</span>
       </div>
-      <div className="cover-contents">
-        <div className="cover-issue-number">
-          <span className="cover-number">{String(issue.number).padStart(2, "0")}</span>
-          <p>Vol. {issue.volume} · {issue.label}</p>
-        </div>
-        <div className="cover-articles">
-          {issue.posts.map((post) => <div key={post.id}>
-            <span className="cover-article-type">{post.articleType}</span>
-            <p>{post.title} {variant === "full" && <span className="cover-article-code">{post.articleCode}</span>}</p>
+      <p className="ic-name"><i>The</i> Abyss</p>
+      <p className="ic-tagline">Below the headlines, into the evidence.</p>
+      {credit && <p className="ic-credit">{credit}</p>}
+      <div className="ic-lines">
+        {coverTitle && <p className="ic-cover-title">{coverTitle}</p>}
+        <div className="ic-articles">
+          {lines.map((line) => <div key={line.key}>
+            <span className="ic-type">{line.type || "Research article"}</span>
+            <p>{line.title}</p>
           </div>)}
-          {issue.upcomingArticles?.map((post) => <div key={post.articleCode}><span className="cover-article-type">{post.articleType}</span><p>{post.title}</p></div>)}
         </div>
       </div>
-      <div className="cover-footer"><span>The research you need to make informed decisions</span><span>Sourced to peer-reviewed research</span></div>
+      <div className="ic-foot">
+        <span><Image src="/brand/abyss-logo.png" alt="" width={30} height={30} />theabyssos.com</span>
+        <span>Free to read</span>
+      </div>
       {variant === "archive" && current && <span className="archive-current-label">Current issue</span>}
     </div>
   );

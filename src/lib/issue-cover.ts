@@ -18,6 +18,28 @@ export function issueCoverImage(issue: Issue) {
   return issue.coverImage || (isFirstIssue(issue) ? "/covers/insulin-crystals.webp" : null);
 }
 
+// The short credit printed on the cover; the full text about the cover sits on the inside
+// cover of the PDF and under the cover on the issue page.
+const COVER_CREDITS: Record<string, string> = {
+  "/covers/creatine-crystals-urine-2019.jpg": "On the cover · Creatine crystals in urine · © 2019 International Society of Nephrology",
+  "/covers/insulin-crystals.webp": "On the cover · Crystals of insulin · Antonio Romero / Science Photo Library",
+};
+
+export function issueCoverCredit(issue: Issue) {
+  const image = issueCoverImage(issue);
+  return image ? COVER_CREDITS[image] ?? "" : "";
+}
+
+// A cover photo that carries a detail near one edge (a scale bar) is cropped from the other side.
+const COVER_ALIGN: Record<string, "center" | "right"> = {
+  "/covers/creatine-crystals-urine-2019.jpg": "right",
+};
+
+export function issueCoverAlign(issue: Issue): "center" | "right" {
+  const image = issueCoverImage(issue);
+  return (image && COVER_ALIGN[image]) || "center";
+}
+
 const GENERIC_COVER_LINES = new Set([
   "This month’s research and articles.",
   "The issue cover introduces this month’s research and articles.",
