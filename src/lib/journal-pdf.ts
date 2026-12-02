@@ -783,18 +783,29 @@ export async function journalPdf(
 }
 
 
-/**
- * Print-edition article renderer: an A4 research-article layout in ONE reading
- * column, set large for a general audience. A narrow left rail carries the
- * section numbers and figure labels; At a glance, figures, charts, tables and
- * references run the full width of the page. Both this and the full-issue PDF
- * read the SAME article data.
- */
-async function articlePrintPdf(post: Post, issue?: JournalIssue): Promise<Buffer> {
-  const doc = new PDFDocument({
-    size: "A4", margin: 0, bufferPages: true, autoFirstPage: false,
-    info: { Title: post.title, Author: post.author || site.name, Subject: post.excerpt || site.supportingDescription },
-  });
+
+// ---------- Print edition: shared page geometry, type and text layout ----------
+// The single-article PDF and the full-issue PDF are set with the same kit, so an
+// article looks the same on its own and inside the issue.
+type PrintDoc = InstanceType<typeof PDFDocument>;
+// Geometry in points. A4 is 595.28 x 841.89.
+const PAGE_W = 595.28, PAGE_H = 841.89, M = 48, W = PAGE_W - 2 * M;
+const RAIL = 86, RAIL_GAP = 18, TX = M + RAIL + RAIL_GAP, TW = W - RAIL - RAIL_GAP;
+const FIRST_TOP = 40, TOP = 72, BOTTOM = 792, FOOT_RULE = 802;
+const C = {
+  ink: "#14203A", navy: "#0E1C3B", teal: "#2C797C", muted: "#596276",
+  line: "#C9CCD3", tint: "#EEF4F3",
+};
+const BODY_SIZE = 11.6, BODY_LEAD = 18, PARA_GAP = 8;
+
+type Run = { text: string; face: string; color?: string; link?: string };
+// A glued word follows the previous one with no space (a comma after a link).
+type Word = { text: string; face: string; color: string; width: number; link?: string; glue?: boolean };
+type Lines = Word[][];
+
+/** A new A4 print document with the journal's faces registered, and a promise of its bytes. */
+async function printDocument(info: PDFKit.DocumentInfo) {
+  const doc: PrintDoc = new PDFDocument({ size: "A4", margin: 0, bufferPages: true, autoFirstPage: false, info });
   const chunks: Buffer[] = [];
   const complete = new Promise<Buffer>((resolve, reject) => {
     doc.on("data", (chunk: Buffer) => chunks.push(chunk));
@@ -810,23 +821,14 @@ async function articlePrintPdf(post: Post, issue?: JournalIssue): Promise<Buffer
   for (const [name, file] of Object.entries(faces)) {
     doc.registerFont(name, await readFile(path.join(process.cwd(), "public/fonts/pdf", file)));
   }
+  return { doc, complete };
+}
 
-  // Geometry in points. A4 is 595.28 x 841.89.
-  const PAGE_W = 595.28, M = 48, W = PAGE_W - 2 * M;
-  const RAIL = 86, RAIL_GAP = 18, TX = M + RAIL + RAIL_GAP, TW = W - RAIL - RAIL_GAP;
-  const FIRST_TOP = 40, TOP = 72, BOTTOM = 792, FOOT_RULE = 802;
-  const C = {
-    ink: "#14203A", navy: "#0E1C3B", teal: "#2C797C", muted: "#596276",
-    line: "#C9CCD3", tint: "#EEF4F3",
-  };
-  const BODY_SIZE = 11.6, BODY_LEAD = 18, PARA_GAP = 8;
+type PrintKit = ReturnType<typeof printKit>;
+
+/** Text layout for one document: words are measured and placed one line at a time. */
+function printKit(doc: PrintDoc) {
   const host = publicationUrl().replace(/^https?:\/\//, "");
-
-  // ---------- Text layout: words are measured and placed one line at a time ----------
-  type Run = { text: string; face: string; color?: string; link?: string };
-  // A glued word follows the previous one with no space (a comma after a link).
-  type Word = { text: string; face: string; color: string; width: number; link?: string; glue?: boolean };
-  type Lines = Word[][];
   const spaceWidth = (face: string, size: number) => doc.font(face).fontSize(size).widthOfString(" ");
   // A word wider than the column (a long web address) breaks after "/" or "-" where it can.
   const breakWord = (word: Word, size: number, width: number): Word[] => {
@@ -901,7 +903,7 @@ async function articlePrintPdf(post: Post, issue?: JournalIssue): Promise<Buffer
     return yy + lines.length * lead;
   };
   const label = (value: string, x: number, yy: number, size: number,
-    options: { face?: string; color?: string; spacing?: number; width?: number; align?: "left" | "right" } = {}) => {
+    options: { face?: string; color?: string; spacing?: number; width?: number; align?: "left" | "right" | "center" } = {}) => {
     doc.font(options.face ?? "SansBold").fontSize(size).fillColor(options.color ?? C.muted)
       .text(value, x, yy, {
         width: options.width, align: options.align ?? "left",
@@ -912,7 +914,69 @@ async function articlePrintPdf(post: Post, issue?: JournalIssue): Promise<Buffer
     doc.save().rect(x, yy, width, weight).fill(color).restore();
   };
   const tidy = (value: string) => clean(value).replace(/\s+([.,;:)])/g, "$1").replace(/\s+/g, " ").trim();
+  // Watermark: a line of small type running up the outer margin of every page,
+  // clear of the text and figures. Drawn first, so it sits behind everything.
+  const drawWatermark = () => {
+    doc.save();
+    doc.rotate(-90, { origin: [PAGE_W - 22, PAGE_H / 2] });
+    doc.font("SansMedium").fontSize(6.8).fillColor(C.muted).fillOpacity(0.75)
+      .text(`${site.name.toUpperCase()}  ·  ${site.supportingDescription.toUpperCase()}  ·  ${host.toUpperCase()}`,
+        PAGE_W - 22 - 300, PAGE_H / 2 - 3, { width: 600, align: "center", characterSpacing: 1.2, lineBreak: false });
+    doc.restore();
+  };
+  // Running head (left text, right code) at the top and imprint plus folio at the foot of the current page.
+  const furniture = (options: { head?: string; code?: string; imprint: string; folio: string }) => {
+    if (options.head) {
+      const code = options.code || "";
+      doc.font("SansMedium").fontSize(7.2);
+      const room = W - (code ? doc.widthOfString(code, { characterSpacing: 0.58 }) + 24 : 0);
+      let head = options.head.toUpperCase();
+      while (head.length > 8 && doc.widthOfString(head, { characterSpacing: 0.58 }) > room) head = head.slice(0, -2).trimEnd() + "…";
+      label(head, M, 40, 7.2, { face: "SansMedium", spacing: 0.58 });
+      if (code) label(code, M, 40, 7.2, { face: "SansMedium", spacing: 0.58, width: W, align: "right" });
+      rule(54.2);
+    }
+    rule(FOOT_RULE);
+    label(options.imprint, M, FOOT_RULE + 7, 7.2, { face: "Sans", spacing: 0.43 });
+    label(options.folio, M, FOOT_RULE + 7, 7.2, { face: "Sans", spacing: 0.43, width: W, align: "right" });
+  };
+  return { host, layout, drawLine, drawLines, label, rule, tidy, drawWatermark, furniture };
+}
 
+const issueImprint = (host: string, issue?: JournalIssue) =>
+  issue ? `${site.name} · Vol. ${issue.volume} · No. ${issue.number} · ${host}` : `${site.name} · ${host}`;
+
+/**
+ * Print-edition article renderer: an A4 research-article layout in ONE reading
+ * column, set large for a general audience. A narrow left rail carries the
+ * section numbers and figure labels; At a glance, figures, charts, tables and
+ * references run the full width of the page.
+ */
+async function articlePrintPdf(post: Post, issue?: JournalIssue): Promise<Buffer> {
+  const { doc, complete } = await printDocument({
+    Title: post.title, Author: post.author || site.name, Subject: post.excerpt || site.supportingDescription,
+  });
+  const kit = printKit(doc);
+  const { first, last } = await drawArticle(doc, kit, post, issue);
+  const imprint = issueImprint(kit.host, issue);
+  for (let page = first; page <= last; page++) {
+    doc.switchToPage(page);
+    kit.furniture({
+      head: page > first ? post.title : undefined, code: post.articleCode,
+      imprint, folio: `${page - first + 1} / ${last - first + 1}`,
+    });
+  }
+  doc.end();
+  return complete;
+}
+
+/**
+ * Sets one article from a new page onwards, in the single-article layout, and returns the
+ * indexes of its first and last pages. Running heads and folios are left to the caller,
+ * which knows whether the article stands alone or sits inside an issue.
+ */
+async function drawArticle(doc: PrintDoc, kit: PrintKit, post: Post, issue?: JournalIssue): Promise<{ first: number; last: number }> {
+  const { host, layout, drawLine, drawLines, label, rule, tidy, drawWatermark } = kit;
   // ---------- Article content as a list of pieces ----------
   type Chart = { title: string; description?: string; unit?: string; yMax?: number; data: { name: string; value: number }[] };
   type Piece =
@@ -984,17 +1048,6 @@ async function articlePrintPdf(post: Post, issue?: JournalIssue): Promise<Buffer
   // ---------- Pages ----------
   let y = FIRST_TOP, pageTop = FIRST_TOP;
   const logo = await imageBuffer("/brand/abyss-logo.png").catch(() => null);
-  const PAGE_H = 841.89;
-  // Watermark: a line of small type running up the outer margin of every page,
-  // clear of the text and figures. Drawn first, so it sits behind everything.
-  const drawWatermark = () => {
-    doc.save();
-    doc.rotate(-90, { origin: [PAGE_W - 22, PAGE_H / 2] });
-    doc.font("SansMedium").fontSize(6.8).fillColor(C.muted).fillOpacity(0.75)
-      .text(`${site.name.toUpperCase()}  ·  ${site.supportingDescription.toUpperCase()}  ·  ${host.toUpperCase()}`,
-        PAGE_W - 22 - 300, PAGE_H / 2 - 3, { width: 600, align: "center", characterSpacing: 1.2, lineBreak: false });
-    doc.restore();
-  };
   const newPage = () => { doc.addPage(); drawWatermark(); y = TOP; pageTop = TOP; };
   const atTop = () => y <= pageTop + 0.5;
 
@@ -1031,6 +1084,7 @@ async function articlePrintPdf(post: Post, issue?: JournalIssue): Promise<Buffer
   };
 
   // Page one: masthead, title, article facts.
+  const first = doc.bufferedPageRange().start + doc.bufferedPageRange().count;
   newPage();
   y = pageTop = FIRST_TOP;
   // The name remains as a text masthead if the logo is absent.
@@ -1326,25 +1380,6 @@ async function articlePrintPdf(post: Post, issue?: JournalIssue): Promise<Buffer
   label("NOTE", M, y + 1, 7.2, { spacing: 0.86 });
   drawLines(note, M + 52, y, 9, 13);
 
-  // ---------- Running head and folio on every page ----------
-  const pages = doc.bufferedPageRange();
-  const imprint = issue ? `${site.name} · Vol. ${issue.volume} · No. ${issue.number} · ${host}` : `${site.name} · ${host}`;
-  for (let page = pages.start; page < pages.start + pages.count; page++) {
-    doc.switchToPage(page);
-    if (page > pages.start) {
-      const code = post.articleCode || "";
-      doc.font("SansMedium").fontSize(7.2);
-      const room = W - (code ? doc.widthOfString(code, { characterSpacing: 0.58 }) + 24 : 0);
-      let head = post.title.toUpperCase();
-      while (head.length > 8 && doc.widthOfString(head, { characterSpacing: 0.58 }) > room) head = head.slice(0, -2).trimEnd() + "…";
-      label(head, M, 40, 7.2, { face: "SansMedium", spacing: 0.58 });
-      if (code) label(code, M, 40, 7.2, { face: "SansMedium", spacing: 0.58, width: W, align: "right" });
-      rule(54.2);
-    }
-    rule(FOOT_RULE);
-    label(imprint, M, FOOT_RULE + 7, 7.2, { face: "Sans", spacing: 0.43 });
-    label(`${page - pages.start + 1} / ${pages.count}`, M, FOOT_RULE + 7, 7.2, { face: "Sans", spacing: 0.43, width: W, align: "right" });
-  }
-  doc.end();
-  return complete;
+  const range = doc.bufferedPageRange();
+  return { first, last: range.start + range.count - 1 };
 }
