@@ -112,7 +112,8 @@ async function localArticleFigureMirror(source: string): Promise<Buffer | null> 
     const articleDir = path.resolve(root, "articles", topic);
     if (!articleDir.startsWith(`${root}${path.sep}`)) return null;
 
-    for (const extension of ["png", "jpg", "jpeg", "webp", "avif"]) {
+    // The SVG master comes first: it prints sharp at any size, where an exported PNG is fixed.
+    for (const extension of ["svg", "png", "jpg", "jpeg", "webp", "avif"]) {
       try {
         const candidate = path.resolve(articleDir, `${match[1]}.${extension}`);
         if (!candidate.startsWith(`${articleDir}${path.sep}`)) continue;
@@ -189,6 +190,14 @@ function useBundledFigureFonts(): Promise<void> {
   return figureFontsReady;
 }
 
+/** A full-width figure is 499 pt (6.9 in) wide on A4; 2100 px gives about 300 dpi. */
+const SVG_PRINT_WIDTH = 2100;
+
+function isSvg(data: Buffer) {
+  const head = data.subarray(0, 1024).toString("utf8").trimStart();
+  return head.includes("<svg");
+}
+
 async function imageBuffer(source: string): Promise<Buffer | null> {
   try {
     await useBundledFigureFonts();
@@ -207,6 +216,16 @@ async function imageBuffer(source: string): Promise<Buffer | null> {
     }
 
     if (!data || data.length > MAX_IMAGE_BYTES) return null;
+    if (isSvg(data)) {
+      // sharp reads an SVG's canvas as pixels at 72 dpi, so a 760-wide figure came out 760 px
+      // across. Draw the vectors straight at SVG_PRINT_WIDTH instead, about 300 dpi across the page.
+      const { width } = await sharp(data).metadata();
+      const density = Math.min(1200, (72 * SVG_PRINT_WIDTH) / Math.max(width || SVG_PRINT_WIDTH, 1));
+      return await sharp(data, { density, limitInputPixels: 40000000 })
+        .resize({ width: SVG_PRINT_WIDTH, withoutEnlargement: true })
+        .png()
+        .toBuffer();
+    }
     return await sharp(data, { limitInputPixels: 40000000 })
       .rotate()
       .resize({ width: 1600, withoutEnlargement: true })
