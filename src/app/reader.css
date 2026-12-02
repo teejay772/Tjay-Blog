@@ -169,32 +169,6 @@
 .journal-site .action-link:hover { color: var(--action-hover); }
 .journal-site :is(.subscribe-submit, .article-share, .action-button):focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
 
-/* ---------- Issue covers: one wide photo band with the caption on the photo, for every issue ---------- */
-/* TJ prefers the October look: a wide band, photo cropped to fill it, credit printed on the photo.
-   November's cover used to show its whole photo with the caption in a strip beneath, which made it
-   taller than October's. It now uses the same band on the issue page, home page and full-size cover. */
-.issue-cover.issue-cover-standard .cover-art.cover-art-creatine { height: 140px; }
-.issue-cover.issue-cover-full .cover-art.cover-art-creatine { height: clamp(280px, 30vw, 420px); }
-:is(.issue-cover-standard, .issue-cover-full) .cover-art-creatine .cover-photo-creatine { position: relative; height: 100%; }
-:is(.issue-cover-standard, .issue-cover-full) .cover-art-creatine .cover-photo-creatine img.cover-photo-creatine-image {
-  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 55%;
-}
-:is(.issue-cover-standard, .issue-cover-full) .cover-art-creatine .cover-photo-creatine .cover-caption {
-  position: absolute; width: auto; max-width: none; background: none; padding: 0;
-  text-shadow: 0 1px 3px #0009; letter-spacing: .14em;
-}
-/* Each article title on the cover reserves two lines, so a long title does not make one cover taller. */
-.issue-cover-standard .cover-articles p { min-height: 2lh; }
-
-/* ---------- Archive tiles: a shorter, wider photo band for every issue ---------- */
-/* The archive and home page tiles used a 5:3 band; 2:1 makes the photo a little shorter,
-   in line with the wide band on the issue covers. The November photo fills the band too. */
-.issue-cover.issue-cover-archive .cover-art,
-.issue-cover.issue-cover-archive .cover-art.cover-art-creatine { aspect-ratio: 2 / 1; }
-.journal-site .issue-cover.issue-cover-archive .cover-art-creatine img.cover-photo-creatine-archive-image {
-  object-fit: cover !important; object-position: 50% 55% !important;
-}
-
 /* ---------- Footer: navy, with columns ---------- */
 /* A shade darker than the newsletter band above it on the home page, with a hairline, so the two read as separate blocks. */
 .site-footer { background: #0a1530; color: #dfe5ef; border-top: 1px solid rgba(255, 255, 255, .12); }

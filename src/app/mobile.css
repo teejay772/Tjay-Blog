@@ -239,24 +239,6 @@
     padding: 20px;
   }
 
-  .issue-cover-full {
-    padding-inline: 10px;
-  }
-
-  .issue-cover-full .cover-topline {
-    padding-inline: 10px;
-  }
-
-  .issue-cover-full .cover-contents {
-    padding: 26px 10px 0;
-    gap: 24px;
-  }
-
-  .issue-cover-full .cover-footer {
-    margin: 28px 10px 0;
-    gap: 8px;
-  }
-
   .article-container {
     padding-top: 26px;
     padding-bottom: 52px;
@@ -488,9 +470,6 @@
     margin-inline: auto;
   }
 
-  .issue-cover-archive {
-    min-height: 260px;
-  }
 }
 
 @media (max-width: 390px) {
