@@ -799,6 +799,8 @@ const C = {
   line: "#C9CCD3", tint: "#EEF4F3",
 };
 const BODY_SIZE = 11.6, BODY_LEAD = 18, PARA_GAP = 8;
+// An article's closing disclaimer, left out of the PDF because the NOTE at the end repeats it.
+const PRINT_NOTE_REPEATS = /^this article is for information only and is not medical advice\.?$/i;
 
 type Run = { text: string; face: string; color?: string; link?: string };
 // A glued word follows the previous one with no space (a comma after a link).
@@ -1024,6 +1026,8 @@ async function drawArticle(doc: PrintDoc, kit: PrintKit, post: Post, issue?: Jou
         if (text && !/^(references|sources)$/i.test(text)) pieces.push({ kind: "heading", text, depth: node.depth ?? 2 });
       } else if (node.type === "paragraph") {
         const runs = runsOf(node, "Serif");
+        // The web article ends with this line; the PDF says it in the NOTE under the references.
+        if (PRINT_NOTE_REPEATS.test(asText(node))) continue;
         if (hasText(runs)) pieces.push({ kind: "text", runs });
         for (const fig of imagesIn(node)) {
           if (fig.url) pieces.push({ kind: "figure", source: fig.url, alt: fig.alt || "", title: fig.title || "" });
