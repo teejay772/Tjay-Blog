@@ -1419,6 +1419,13 @@ async function issuePrintPdf(issue: JournalIssue, posts: Post[]): Promise<Buffer
   const pageIndex = () => doc.bufferedPageRange().start + doc.bufferedPageRange().count - 1;
   const paperPage = () => { doc.addPage(); drawWatermark(); return pageIndex(); };
   const navyPage = () => { doc.addPage(); doc.rect(0, 0, PAGE_W, PAGE_H).fill(C.navy); return pageIndex(); };
+  // The logo file is transparent inside the wave's curl, which reads as white on the web. A white
+  // disc behind it keeps it the same on a photo or on navy, and a thin light ring outlines it.
+  const logoMark = (image: Buffer, x: number, yy: number, size: number) => {
+    doc.save().circle(x + size / 2, yy + size / 2, size / 2 - 0.4).fill("#FFFFFF").restore();
+    doc.image(image, x, yy, { fit: [size, size] });
+    doc.save().circle(x + size / 2, yy + size / 2, size / 2 + 0.6).lineWidth(0.8).strokeColor(ON_NAVY.soft).strokeOpacity(0.7).stroke().restore();
+  };
   // "The Abyss" as on the web cover: "The" in italic, "Abyss" upright.
   const masthead = (x: number, yy: number, size: number, color: string) => {
     label("The", x, yy, size, { face: "SerifItalic", color });
@@ -1451,7 +1458,11 @@ async function issuePrintPdf(issue: JournalIssue, posts: Post[]): Promise<Buffer
   label(site.supportingDescription.toUpperCase(), M, 34, 7.6, { face: "SansMedium", color: ON_NAVY.text, spacing: 1.3 });
   label(issueLine.toUpperCase(), M, 34, 7.6, { face: "SansMedium", color: ON_NAVY.text, spacing: 1.3, width: W, align: "right" });
   rule(48, 0.6, ON_NAVY.soft);
-  masthead(M - 3, 54, 70, ON_NAVY.text);
+  // The logo stands beside the name, as in the site header.
+  const LOGO = 58;
+  const logo = await imageBuffer("/brand/abyss-logo.png").catch(() => null);
+  if (logo) logoMark(logo, M, 66, LOGO);
+  masthead(logo ? M + LOGO + 14 : M - 3, 54, 70, ON_NAVY.text);
   label(site.tagline, M, 136, 13.5, { face: "SerifItalic", color: ON_NAVY.text });
   rule(IMAGE_H, 3, C.teal, 0, PAGE_W);
 
@@ -1552,6 +1563,7 @@ async function issuePrintPdf(issue: JournalIssue, posts: Post[]): Promise<Buffer
   const backPage = navyPage();
   doc.addNamedDestination("about-the-abyss");
   y = 150;
+  if (logo) logoMark(logo, M, y - 76, 56);
   masthead(M - 2, y, 54, ON_NAVY.text);
   y += 72;
   label(site.tagline, M, y, 14, { face: "SerifItalic", color: ON_NAVY.text });
