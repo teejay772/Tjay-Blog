@@ -204,6 +204,19 @@ export function IssueEditor({
         )}
       </div>
       <div>
+        <Label htmlFor="coverTitle">Cover title</Label>
+        <Input
+          id="coverTitle"
+          name="coverTitle"
+          defaultValue={issue.coverTitle ?? ""}
+          maxLength={60}
+          placeholder="A few words, like a magazine cover line"
+        />
+        <p className="mt-1 text-xs text-muted-foreground">
+          Shown in the Archive above the text about the cover.
+        </p>
+      </div>
+      <div>
         <Label htmlFor="coverDescription">About the cover / image credit</Label>
         <Textarea
           id="coverDescription"

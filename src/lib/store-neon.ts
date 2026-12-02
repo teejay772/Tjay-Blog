@@ -93,6 +93,8 @@ function issueFromRow(row: Row): Issue {
     coverImage: row.cover_image ? String(row.cover_image) : null,
     editorLetter: String(row.editor_letter ?? ""),
     editorName: String(row.editor_name ?? site.name),
+    // Reads as "" until the column exists (it is added the first time an issue is saved).
+    coverTitle: String(row.cover_title ?? ""),
     coverDescription: String(row.cover_description ?? ""),
     fullIssuePdf: row.full_issue_pdf ? String(row.full_issue_pdf) : null,
     status: String(row.status) as Issue["status"],
@@ -267,12 +269,14 @@ export async function saveIssue(input: Issue, postIds: string[]) {
     throw new Error("Article numbers must be unique. Check the assigned articles before saving.");
   }
 
+  // The schema lives outside this repo; add the cover title column on first use. Idempotent.
+  await sql`ALTER TABLE issues ADD COLUMN IF NOT EXISTS cover_title text NOT NULL DEFAULT ''`;
   await sql`INSERT INTO issues (
       id, volume, number, month, year, cover_image, editor_letter, editor_name,
-      cover_description, full_issue_pdf, status, upcoming_articles
+      cover_title, cover_description, full_issue_pdf, status, upcoming_articles
     ) VALUES (
       ${input.id}, ${input.volume}, ${input.number}, ${input.month}, ${input.year},
-      ${input.coverImage}, ${input.editorLetter}, ${input.editorName}, ${input.coverDescription},
+      ${input.coverImage}, ${input.editorLetter}, ${input.editorName}, ${input.coverTitle ?? ""}, ${input.coverDescription},
       ${input.fullIssuePdf}, ${input.status}, ${JSON.stringify(input.upcomingArticles ?? [])}::jsonb
     )
     ON CONFLICT (id) DO UPDATE SET
@@ -283,6 +287,7 @@ export async function saveIssue(input: Issue, postIds: string[]) {
       cover_image = EXCLUDED.cover_image,
       editor_letter = EXCLUDED.editor_letter,
       editor_name = EXCLUDED.editor_name,
+      cover_title = EXCLUDED.cover_title,
       cover_description = EXCLUDED.cover_description,
       full_issue_pdf = EXCLUDED.full_issue_pdf,
       status = EXCLUDED.status,

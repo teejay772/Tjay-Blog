@@ -1,64 +1,65 @@
 import Link from "next/link";
 import { Container, Kicker } from "@/components/site/layout";
 import { IssueCover } from "@/components/site/IssueCover";
-import { InProgressIssueCard } from "@/components/site/InProgressIssueCard";
-import { issuePath } from "@/lib/issues";
-import { listIssueMeta, listPublishedIssues } from "@/lib/store";
+import { issuePath, type JournalIssue } from "@/lib/issues";
+import { archiveCoverText } from "@/lib/issue-cover";
+import { listPublishedIssues } from "@/lib/store";
 
 export const metadata = { title: "Archive", alternates: { canonical: "/issues" } };
 
+/** A volume runs across two calendar years from its first issue, e.g. "2026–27", as before. */
+function volumeYears(issues: JournalIssue[]) {
+  const first = Math.min(...issues.map((issue) => issue.year));
+  return `${first}–${String(first + 1).slice(-2)}`;
+}
+
+/**
+ * The Archive, set out like a journal's volume pages: one section per volume, and for every
+ * issue its cover, number and month, the cover title and the text about the cover.
+ */
 export default async function ArchivePage() {
-  const [issues, allIssueMeta] = await Promise.all([listPublishedIssues(), listIssueMeta()]);
+  const issues = await listPublishedIssues();
   const current = issues[0];
-  const nextIssues = current
-    ? [1, 2].map((offset) => {
-        const date = new Date(Date.UTC(current.year, current.month - 1 + offset, 1));
-        const id = `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
-        const draft = allIssueMeta.find(issue => issue.id === id && issue.status === "draft");
-        return {
-          id,
-          label: new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }).format(date),
-          volume: draft?.volume ?? current.volume,
-          number: draft?.number ?? current.number + offset,
-          draft,
-        };
-      })
-    : [];
+  const volumes = [...new Set(issues.map((issue) => issue.volume))]
+    .sort((a, b) => b - a)
+    .map((volume) => ({ volume, issues: issues.filter((issue) => issue.volume === volume) }));
 
   return (
     <Container className="py-14">
       <Kicker>The journal</Kicker>
       <h1 className="mt-4 mb-12 font-serif text-5xl">Archive</h1>
-      <section className="journal-archive">
-        <div className="archive-heading">
-          <h2>{current ? `Volume ${current.volume} · ${current.year}–${String(current.year+1).slice(-2)}` : "The journal"}</h2>
-          <span className="font-semibold text-sm">{issues.length} published {issues.length === 1 ? "issue" : "issues"}</span>
-        </div>
-        <div className="archive-grid">
-          {issues.map((issue, index) => (
-            <div key={issue.id} className="archive-item">
-              <Link href={issuePath(issue)}>
-                <IssueCover issue={issue} variant="archive" current={index === 0} />
-                <h3>{issue.label}</h3>
-              </Link>
-              <p>Vol. {issue.volume} | No. {issue.number}</p>
-              <div className="mt-4 flex flex-wrap justify-center gap-4 text-xs font-semibold">
-                <Link href={issuePath(issue)} className="action-link">View issue ›</Link>
-                <a href={`${issuePath(issue)}/download`} download>↓ PDF</a>
-              </div>
-            </div>
-          ))}
-          {nextIssues.map(issue => issue.draft ? (
-            <InProgressIssueCard key={issue.id} issue={issue.draft} />
-          ) : (
-            <div key={issue.id} className="archive-item archive-upcoming">
-              <div className="upcoming-cover" aria-label={`${issue.label} upcoming`}>Upcoming</div>
-              <h3>{issue.label}</h3>
-              <p>Vol. {issue.volume} | No. {issue.number}</p>
-            </div>
-          ))}
-        </div>
-      </section>
+      {volumes.map(({ volume, issues: volumeIssues }) => (
+        <section key={volume} className="journal-volume" aria-labelledby={`volume-${volume}`}>
+          <div className="volume-heading">
+            <h2 id={`volume-${volume}`}>Volume {volume}</h2>
+            <span>
+              {volumeYears(volumeIssues)} · {volumeIssues.length}{" "}
+              {volumeIssues.length === 1 ? "issue" : "issues"}
+            </span>
+          </div>
+          <ol className="volume-grid">
+            {volumeIssues.map((issue) => {
+              const { title, text } = archiveCoverText(issue);
+              return (
+                <li key={issue.id} className="volume-issue">
+                  <Link href={issuePath(issue)} aria-label={`${issue.label}, No. ${issue.number}`}>
+                    <IssueCover issue={issue} variant="archive" current={issue.id === current?.id} />
+                  </Link>
+                  <p className="volume-issue-line">
+                    <Link href={issuePath(issue)}>No. {issue.number}</Link>
+                    <span>{issue.label}</span>
+                  </p>
+                  {title ? <h3>{title}</h3> : null}
+                  {text ? <p className="volume-issue-text">{text}</p> : null}
+                  <a className="volume-issue-pdf" href={`${issuePath(issue)}/download`} download>
+                    Download PDF
+                  </a>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      ))}
       {!issues.length && <p>No issues published yet.</p>}
     </Container>
   );

@@ -26,6 +26,8 @@ export type Issue = {
   coverImage: string | null;
   editorLetter: string;
   editorName: string;
+  /** A few words naming the cover story, like a magazine cover line. Shown above the cover description in the Archive. */
+  coverTitle?: string;
   coverDescription: string;
   fullIssuePdf: string | null;
   status: PostStatus;

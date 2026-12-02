@@ -349,6 +349,7 @@ const issueSchema = z.object({
   coverImage: z.string().nullable(),
   editorLetter: z.string().max(20000),
   editorName: z.string().min(2),
+  coverTitle: z.string().trim().max(60),
   coverDescription: z.string().max(5000),
   upcomingArticles: z.array(z.object({ title: z.string().trim().min(1), excerpt: z.string(), articleType: z.enum(ARTICLE_TYPES), articleCode: z.string().regex(/^AB-[A-Z0-9-]+$/) })).max(10).optional(),
   fullIssuePdf: z
@@ -370,6 +371,7 @@ export async function saveIssueAction(formData: FormData) {
     coverImage: String(formData.get("coverImage") || "") || null,
     editorLetter: String(formData.get("editorLetter") || ""),
     editorName: formData.get("editorName"),
+    coverTitle: String(formData.get("coverTitle") || ""),
     coverDescription: String(formData.get("coverDescription") || ""),
     upcomingArticles: formJson(formData, "upcomingArticles"),
     fullIssuePdf: String(formData.get("fullIssuePdf") || "") || null,

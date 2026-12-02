@@ -29,3 +29,20 @@ export function issueCoverDescription(issue: Issue) {
   }
   return issue.coverDescription || "The issue cover introduces this month’s research and articles.";
 }
+
+/**
+ * The cover title and text for an issue's tile in the Archive, like the cover story notes on a
+ * journal's volume page. issueCoverDescription() also feeds the cover page, the issue page and
+ * the PDF, so it may carry a fallback line or an image credit that suits those places better.
+ */
+export function archiveCoverText(issue: Issue): { title: string; text: string } {
+  const title = issue.coverTitle?.trim() ?? "";
+  const description = issueCoverDescription(issue);
+
+  // TODO(human): decide what the Archive tile shows from `description`.
+  // It can be the general fallback ("This month’s research and articles.") when an issue has
+  // no text of its own, and the insulin issue's text ends with "Credit: Antonio Romero / ...".
+  const text = description;
+
+  return { title, text };
+}
