@@ -12,7 +12,7 @@ import { articleFeatures, evidencePlacement } from "@/lib/article-features";
 import { extractHeadings } from "@/lib/headings";
 import { CITATIONS_BY_SLUG } from "@/lib/citations";
 import { formatDate, publicationUrl, site } from "@/lib/site";
-import type { JournalIssue } from "@/lib/issues";
+import { issuePath, type JournalIssue } from "@/lib/issues";
 import { issueCoverImage, issueCoverDescription } from "@/lib/issue-cover";
 import { EVIDENCE_STAGES, type EvidenceLadder, type Post } from "@/lib/types";
 
@@ -171,7 +171,7 @@ async function remoteImageBytes(source: string): Promise<Buffer | null> {
  * the first SVG is rasterized; fontconfig reads the setting once per process.
  */
 let figureFontsReady: Promise<void> | null = null;
-function useBundledFigureFonts(): Promise<void> {
+function loadBundledFigureFonts(): Promise<void> {
   figureFontsReady ??= (async () => {
     if (process.platform !== "linux" || process.env.FONTCONFIG_FILE) return;
     const conf = path.join(os.tmpdir(), "abyss-fonts.conf");
@@ -200,7 +200,7 @@ function isSvg(data: Buffer) {
 
 async function imageBuffer(source: string): Promise<Buffer | null> {
   try {
-    await useBundledFigureFonts();
+    await loadBundledFigureFonts();
     let data: Buffer | null = null;
     const embedded = source.match(/^\/api\/article-figures\/(upf-[1-6])$/);
     if (embedded) {
@@ -243,6 +243,8 @@ export async function journalPdf(
   articleOnly = false,
 ): Promise<Buffer> {
   if (articleOnly) return articlePrintPdf(posts[0], issue);
+  // The full issue is set as a printed journal; the contents-only download keeps the older layout.
+  if (issue && !contentsOnly) return issuePrintPdf(issue, posts);
   const sources = new Set<string>();
   const coverImage = issue ? issueCoverImage(issue) : null;
   if (coverImage) sources.add(coverImage);
@@ -1382,4 +1384,248 @@ async function drawArticle(doc: PrintDoc, kit: PrintKit, post: Post, issue?: Jou
 
   const range = doc.bufferedPageRange();
   return { first, last: range.start + range.count - 1 };
+}
+
+// ---------- Full issue: the journal as one printed volume ----------
+// Type colors on the navy cover and back page.
+const ON_NAVY = { text: "#FFFFFF", soft: "#C3CBDD", accent: "#8ED1CC" };
+// A cover photo that carries a detail near one edge (a scale bar) is cropped from that side.
+const COVER_ALIGN: Record<string, "center" | "right"> = {
+  "/covers/creatine-crystals-urine-2019.jpg": "right",
+};
+// The short credit printed on the cover; the full text about the cover is on the inside cover.
+const COVER_CREDIT: Record<string, string> = {
+  "/covers/creatine-crystals-urine-2019.jpg": "On the cover · Creatine crystals in urine · © 2019 International Society of Nephrology",
+  "/covers/insulin-crystals.webp": "On the cover · Crystals of insulin · Antonio Romero / Science Photo Library",
+};
+const STANDARDS_NOTE = "The Abyss explains published research to general readers. It does not conduct original research, and nothing it publishes is medical advice. Every factual claim in an article is tied to a published source, and each article closes with a numbered, linked reference list. Before publication, each article is checked line by line against its sources by a second reader. When we get something wrong, we correct it in place and add a dated note.";
+const DEFAULT_EDITOR_LETTER = "Below the headlines, into the evidence. This issue brings together published articles and their sources. Read the research, consider its limits, and follow the evidence at your own pace.";
+
+/**
+ * The full issue, set like a printed journal: a full-page photo cover, the inside cover
+ * (about the cover and the journal), contents with page numbers, From the Editor, every
+ * article in the single-article layout with page numbers running straight through, and
+ * a back page about The Abyss.
+ */
+async function issuePrintPdf(issue: JournalIssue, posts: Post[]): Promise<Buffer> {
+  const { doc, complete } = await printDocument({
+    Title: `${site.name}, ${issue.label}`, Author: site.name,
+    Subject: `Volume ${issue.volume}, Number ${issue.number}. ${site.supportingDescription}`,
+  });
+  const kit = printKit(doc);
+  const { host, layout, drawLines, label, rule, drawWatermark } = kit;
+  const issueLine = `Vol. ${issue.volume} · No. ${issue.number} · ${issue.label}`;
+  const editor = issue.editorName === site.name ? "TJ" : issue.editorName;
+  const pageIndex = () => doc.bufferedPageRange().start + doc.bufferedPageRange().count - 1;
+  const paperPage = () => { doc.addPage(); drawWatermark(); return pageIndex(); };
+  const navyPage = () => { doc.addPage(); doc.rect(0, 0, PAGE_W, PAGE_H).fill(C.navy); return pageIndex(); };
+  // "The Abyss" as on the web cover: "The" in italic, "Abyss" upright.
+  const masthead = (x: number, yy: number, size: number, color: string) => {
+    label("The", x, yy, size, { face: "SerifItalic", color });
+    const the = doc.font("SerifItalic").fontSize(size).widthOfString("The ");
+    label("Abyss", x + the, yy, size, { face: "SerifMedium", color });
+  };
+
+  // ---------- Cover: the photo fills the page under the masthead ----------
+  navyPage();
+  const IMAGE_H = 596;
+  const coverSource = issueCoverImage(issue);
+  // A photo stays a JPEG in the PDF: as a PNG the cover alone would weigh several megabytes.
+  const coverImage = coverSource ? await imageBuffer(coverSource) : null;
+  const cover = coverImage ? await sharp(coverImage).flatten({ background: C.navy }).jpeg({ quality: 88 }).toBuffer() : null;
+  if (cover) {
+    doc.save().rect(0, 0, PAGE_W, IMAGE_H).clip();
+    doc.image(cover, 0, 0, { cover: [PAGE_W, IMAGE_H], align: COVER_ALIGN[coverSource!] ?? "center", valign: "center" });
+    doc.restore();
+  } else {
+    doc.save();
+    for (const scale of [1, 0.8, 0.6, 0.4]) {
+      doc.ellipse(PAGE_W * 0.62, IMAGE_H * 0.62, 190 * scale, 60 * scale).lineWidth(0.8).strokeColor(C.teal).stroke();
+    }
+    doc.restore();
+  }
+  // A dark wash at the top keeps the masthead readable on any photo.
+  const wash = doc.linearGradient(0, 0, 0, 190);
+  wash.stop(0, C.navy, 0.92).stop(0.55, C.navy, 0.55).stop(1, C.navy, 0);
+  doc.rect(0, 0, PAGE_W, 190).fill(wash);
+  label(site.supportingDescription.toUpperCase(), M, 34, 7.6, { face: "SansMedium", color: ON_NAVY.text, spacing: 1.3 });
+  label(issueLine.toUpperCase(), M, 34, 7.6, { face: "SansMedium", color: ON_NAVY.text, spacing: 1.3, width: W, align: "right" });
+  rule(48, 0.6, ON_NAVY.soft);
+  masthead(M - 3, 54, 70, ON_NAVY.text);
+  label(site.tagline, M, 136, 13.5, { face: "SerifItalic", color: ON_NAVY.text });
+  rule(IMAGE_H, 3, C.teal, 0, PAGE_W);
+
+  let y = IMAGE_H + 12;
+  const credit = coverSource ? COVER_CREDIT[coverSource] : undefined;
+  if (credit) label(credit, M, y, 6.8, { face: "Sans", color: ON_NAVY.soft, spacing: 0.3 });
+  y += 24;
+  if (issue.coverTitle?.trim()) {
+    y = drawLines(layout([{ text: issue.coverTitle.trim(), face: "SerifMedium" }], 25, W, ON_NAVY.text), M, y, 25, 28) + 14;
+  }
+  // Cover lines: every article in the issue, two to a row.
+  const COLUMN_GAP = 26, COLUMN_W = posts.length > 1 ? (W - COLUMN_GAP) / 2 : W;
+  for (let row = 0; row < posts.length; row += 2) {
+    let rowBottom = y;
+    posts.slice(row, row + 2).forEach((post, column) => {
+      const x = M + column * (COLUMN_W + COLUMN_GAP);
+      label((post.articleType || "Research article").toUpperCase(), x, y, 7.4, { color: ON_NAVY.accent, spacing: 1.1 });
+      const title = layout([{ text: post.title, face: "SerifMedium" }], 15, COLUMN_W, ON_NAVY.text);
+      rowBottom = Math.max(rowBottom, drawLines(title, x, y + 13, 15, 18.5));
+    });
+    y = rowBottom + 14;
+  }
+  label(host, M, PAGE_H - 34, 7.6, { face: "SansMedium", color: ON_NAVY.soft, spacing: 0.8 });
+  label("FREE TO READ", M, PAGE_H - 34, 7.6, { face: "SansMedium", color: ON_NAVY.soft, spacing: 1.2, width: W, align: "right" });
+
+  // ---------- Inside cover: about the cover, then the journal's details ----------
+  const insideCover = paperPage();
+  y = TOP;
+  label("ABOUT THE COVER", M, y, 8.2, { color: C.teal, spacing: 1.15 });
+  y += 18;
+  if (issue.coverTitle?.trim()) {
+    y = drawLines(layout([{ text: issue.coverTitle.trim(), face: "SerifMedium" }], 22, W, C.navy), M, y, 22, 26) + 10;
+  }
+  y = drawLines(layout([{ text: issueCoverDescription(issue), face: "Serif" }], BODY_SIZE, W), M, y, BODY_SIZE, BODY_LEAD) + 30;
+  rule(y, 2, C.navy);
+  y += 16;
+  masthead(M, y, 26, C.navy);
+  y += 36;
+  y = drawLines(layout([{ text: site.description, face: "Serif" }], 10.6, W, C.ink), M, y, 10.6, 15.5) + 16;
+  const details: { term: string; value: string; link?: string }[] = [
+    { term: "Issue", value: `Volume ${issue.volume}, Number ${issue.number} · ${issue.label}` },
+    { term: "Editor", value: editor },
+    { term: "Read online", value: `${host}${issuePath(issue)}`, link: `${publicationUrl()}${issuePath(issue)}` },
+    { term: "Standards", value: `${host}/editorial-standards`, link: `${publicationUrl()}/editorial-standards` },
+    { term: "Corrections", value: `${host}/corrections · ${site.correctionsEmail}`, link: `${publicationUrl()}/corrections` },
+    { term: "Newsletter", value: `${host}/newsletter`, link: `${publicationUrl()}/newsletter` },
+  ];
+  for (const detail of details) {
+    rule(y);
+    label(detail.term.toUpperCase(), M, y + 8, 7, { spacing: 0.7 });
+    y = drawLines(layout([{ text: detail.value, face: "SansMedium", link: detail.link, color: detail.link ? C.teal : undefined }], 9.2, W - 110, C.ink),
+      M + 110, y + 6.5, 9.2, 12.6) + 7;
+  }
+  rule(y);
+  y += 14;
+  drawLines(layout([{
+    text: `Not medical advice. The articles explain published research for a general audience and are for information only. © ${issue.year} ${site.name}. Free to read.`,
+    face: "Sans",
+  }], 8.6, W, C.muted), M, y, 8.6, 12.4);
+
+  // ---------- Contents: reserved now, filled in once every page number is known ----------
+  const contentsPage = paperPage();
+
+  // ---------- From the Editor ----------
+  const editorPage = paperPage();
+  doc.addNamedDestination("from-the-editor");
+  y = TOP;
+  label("FROM THE EDITOR", M, y, 8.2, { color: C.teal, spacing: 1.15 });
+  y += 18;
+  y = drawLines(layout([{ text: "From the Editor", face: "SerifMedium" }], 29, W, C.navy), M, y, 29, 31.3) + 6;
+  rule(y, 2, C.navy);
+  y += 24;
+  const letter = (issue.editorLetter?.trim() || DEFAULT_EDITOR_LETTER).split(/\n\s*\n/).map((part) => part.trim()).filter(Boolean);
+  for (const paragraph of letter) {
+    for (const line of layout([{ text: paragraph, face: "Serif" }], BODY_SIZE + 0.8, TW)) {
+      if (y + BODY_LEAD > BOTTOM) { paperPage(); y = TOP; }
+      drawLines([line], TX, y, BODY_SIZE + 0.8, BODY_LEAD + 1);
+      y += BODY_LEAD + 1;
+    }
+    y += PARA_GAP + 2;
+  }
+  if (y + 50 > BOTTOM) { paperPage(); y = TOP; }
+  label(editor, TX, y + 8, 15, { face: "SerifItalic", color: C.navy });
+  label(`EDITOR, ${site.name.toUpperCase()}`, TX, y + 30, 7.4, { spacing: 0.9 });
+  const editorLast = pageIndex();
+
+  // ---------- The articles, each from a new page ----------
+  const articles: { post: Post; first: number; last: number }[] = [];
+  for (const [index, post] of posts.entries()) {
+    const pages = await drawArticle(doc, kit, post, issue);
+    doc.switchToPage(pages.first);
+    doc.addNamedDestination(`article-${index + 1}`);
+    doc.switchToPage(pages.last);
+    articles.push({ post, ...pages });
+  }
+
+  // ---------- Back page: about The Abyss ----------
+  const backPage = navyPage();
+  doc.addNamedDestination("about-the-abyss");
+  y = 150;
+  masthead(M - 2, y, 54, ON_NAVY.text);
+  y += 72;
+  label(site.tagline, M, y, 14, { face: "SerifItalic", color: ON_NAVY.text });
+  y += 40;
+  rule(y, 0.6, ON_NAVY.soft);
+  y += 22;
+  y = drawLines(layout([{ text: site.description, face: "Serif" }], 13, 400, ON_NAVY.text), M, y, 13, 19.5) + 16;
+  y = drawLines(layout([{ text: STANDARDS_NOTE, face: "Sans" }], 9.6, 400, ON_NAVY.soft), M, y, 9.6, 14.4) + 30;
+  for (const [term, value, link] of [
+    ["Read free", host, publicationUrl()],
+    ["Newsletter", `${host}/newsletter`, `${publicationUrl()}/newsletter`],
+    ["Corrections", site.correctionsEmail, `mailto:${site.correctionsEmail}`],
+  ] as const) {
+    label(term.toUpperCase(), M, y + 1, 7.2, { color: ON_NAVY.accent, spacing: 1 });
+    drawLines(layout([{ text: value, face: "SansMedium", link }], 10, 300, ON_NAVY.text), M + 100, y, 10, 13);
+    y += 24;
+  }
+  label(`© ${issue.year} ${site.name} · ${issueLine}`, M, PAGE_H - 34, 7.6, { face: "Sans", color: ON_NAVY.soft, spacing: 0.6 });
+
+  // ---------- Fill in the contents ----------
+  // Page numbers count the cover as page 1, as in a printed journal.
+  const pageNumber = (index: number) => String(index + 1);
+  doc.switchToPage(contentsPage);
+  y = TOP;
+  label(issueLine.toUpperCase(), M, y, 8.2, { color: C.teal, spacing: 1.15 });
+  y += 18;
+  y = drawLines(layout([{ text: "Contents", face: "SerifMedium" }], 34, W, C.navy), M, y, 34, 36) + 4;
+  rule(y, 2, C.navy);
+  y += 14;
+  const NUMBER_W = 40;
+  const frontEntry = (title: string, page: number, destination: string) => {
+    label(title, M, y, 10.5, { face: "SansMedium", color: C.navy });
+    label(pageNumber(page), M, y, 10.5, { face: "SansMedium", color: C.teal, width: W, align: "right" });
+    doc.goTo(M, y - 2, W, 16, destination);
+    y += 18;
+    rule(y - 4);
+  };
+  frontEntry("About the cover", insideCover, "about-the-cover");
+  frontEntry("From the Editor", editorPage, "from-the-editor");
+  y += 14;
+  label("ARTICLES", M, y, 7.6, { color: C.muted, spacing: 1.1 });
+  y += 18;
+  for (const [index, { post, first }] of articles.entries()) {
+    const top = y;
+    label((post.articleType || "Research article").toUpperCase(), M, y, 7.6, { color: C.teal, spacing: 1.1 });
+    y += 13;
+    y = drawLines(layout([{ text: post.title, face: "SerifMedium" }], 17, W - NUMBER_W, C.navy), M, y, 17, 20.5) + 3;
+    if (post.excerpt) y = drawLines(layout([{ text: post.excerpt, face: "SerifItalic" }], 11, W - NUMBER_W, C.muted), M, y, 11, 15) + 4;
+    label([post.author || site.name, post.articleCode, post.readingTime ? `${post.readingTime} min read` : ""].filter(Boolean).join(" · "),
+      M, y, 8.2, { face: "Sans", color: C.muted, spacing: 0.3 });
+    label(pageNumber(first), M, top + 12, 17, { face: "SerifMedium", color: C.teal, width: W, align: "right" });
+    y += 14;
+    doc.goTo(M, top - 2, W, y - top, `article-${index + 1}`);
+    rule(y + 4);
+    y += 22;
+  }
+  frontEntry("About The Abyss", backPage, "about-the-abyss");
+  doc.switchToPage(insideCover);
+  doc.addNamedDestination("about-the-cover", "XYZ", 0, PAGE_H, null);
+
+  // ---------- Running heads and folios ----------
+  const imprint = issueImprint(host, issue);
+  const range = doc.bufferedPageRange();
+  for (let page = range.start; page < range.start + range.count; page++) {
+    if (page === range.start || page === backPage) continue; // The cover and back page carry none.
+    doc.switchToPage(page);
+    const article = articles.find((entry) => page >= entry.first && page <= entry.last);
+    const head = article
+      ? page > article.first ? article.post.title : undefined
+      : page === insideCover ? undefined
+      : page === contentsPage ? `${site.name} · Contents`
+      : page >= editorPage && page <= editorLast ? `${site.name} · From the Editor` : undefined;
+    kit.furniture({ head, code: article ? article.post.articleCode : issue.label.toUpperCase(), imprint, folio: pageNumber(page) });
+  }
+  doc.end();
+  return complete;
 }
