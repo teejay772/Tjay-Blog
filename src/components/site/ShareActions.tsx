@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { PrintButton } from "@/components/site/PrintButton";
+import { ArticlePdfButton } from "@/components/site/ArticlePdfButton";
 
 export function ShareActions({ slug }: { slug: string }) {
   const [copied, setCopied] = useState(false);
@@ -30,7 +30,7 @@ export function ShareActions({ slug }: { slug: string }) {
   return (
     <div className="article-actions print:hidden" data-article-slug={slug}>
       <div className="flex flex-wrap gap-2">
-        <PrintButton />
+        <ArticlePdfButton slug={slug} />
         <Button type="button" size="sm" className="article-share" onClick={() => void share()}>
           Share
         </Button>

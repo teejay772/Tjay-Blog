@@ -737,20 +737,16 @@ export async function journalPdf(
 
 
 /**
- * Print-edition article renderer. An article download is a compact editorial
- * publication with two-column reading text and full-width figures, not a copy
- * of the full-issue PDF. Both formats consume the SAME article data.
+ * Print-edition article renderer: an A4 research-article layout in ONE reading
+ * column, set large for a general audience. A narrow left rail carries the
+ * section numbers and figure labels; At a glance, figures, charts, tables and
+ * references run the full width of the page. Both this and the full-issue PDF
+ * read the SAME article data.
  */
 async function articlePrintPdf(post: Post, issue?: JournalIssue): Promise<Buffer> {
-  type Piece =
-    | { kind: "text" | "heading" | "quote"; text: string; continuation?: boolean }
-    | { kind: "figure"; source: string; alt: string; title: string }
-    | { kind: "table"; rows: string[][] }
-    | { kind: "chart"; spec: { title: string; description?: string; unit?: string; yMax?: number; data: { name: string; value: number }[] } };
-
   const doc = new PDFDocument({
     size: "A4", margin: 0, bufferPages: true, autoFirstPage: false,
-    info: { Title: post.title, Author: site.name, Subject: site.supportingDescription },
+    info: { Title: post.title, Author: post.author || site.name, Subject: post.excerpt || site.supportingDescription },
   });
   const chunks: Buffer[] = [];
   const complete = new Promise<Buffer>((resolve, reject) => {
@@ -768,309 +764,527 @@ async function articlePrintPdf(post: Post, issue?: JournalIssue): Promise<Buffer
     doc.registerFont(name, await readFile(path.join(process.cwd(), "public/fonts/pdf", file)));
   }
 
-  const PAGE_W = 595.28, M = 46, W = PAGE_W - 2 * M, GAP = 24;
-  const CW = (W - GAP) / 2, TOP = 46, BOTTOM = 790;
-  const C = { ink: "#14203A", teal: "#417D81", muted: "#596276", line: "#9A9EA7" };
-  let y = TOP;
-  const newPage = () => { doc.addPage(); y = TOP; };
-  const rule = (yy: number, x = M, w = W) => {
-    doc.save().lineWidth(0.6).strokeColor(C.line).moveTo(x, yy).lineTo(x + w, yy).stroke().restore();
+  // Geometry in points. A4 is 595.28 x 841.89.
+  const PAGE_W = 595.28, M = 48, W = PAGE_W - 2 * M;
+  const RAIL = 86, RAIL_GAP = 18, TX = M + RAIL + RAIL_GAP, TW = W - RAIL - RAIL_GAP;
+  const FIRST_TOP = 40, TOP = 72, BOTTOM = 792, FOOT_RULE = 802;
+  const C = {
+    ink: "#14203A", navy: "#0E1C3B", teal: "#2C797C", muted: "#596276",
+    line: "#C9CCD3", tint: "#EEF4F3",
   };
-  const typ = (face: string, size: number, color = C.ink) => {
-    doc.font(face).fontSize(size).fillColor(color);
-  };
-  const height = (value: string, width: number, face: string, size: number, leading = 2) => {
-    typ(face, size);
-    return doc.heightOfString(value || " ", { width, lineGap: leading });
-  };
-  const copy = (value: string, x: number, yy: number, width: number,
-    face: string, size: number, leading = 2, align: "left" | "right" | "justify" = "left", color = C.ink) => {
-    typ(face, size, color);
-    doc.text(value, x, yy, { width, lineGap: leading, align });
-    return yy + height(value, width, face, size, leading);
-  };
-  const asText = (node: Node) => inline(node).replace(/\s+/g, " ").trim();
+  const BODY_SIZE = 11.6, BODY_LEAD = 18, PARA_GAP = 8;
+  const host = publicationUrl().replace(/^https?:\/\//, "");
 
-  // Page one: the same publication identity, large headline, deck and abstract
-  // used by the supplied Article Print reference.
+  // ---------- Text layout: words are measured and placed one line at a time ----------
+  type Run = { text: string; face: string; color?: string; link?: string };
+  // A glued word follows the previous one with no space (a comma after a link).
+  type Word = { text: string; face: string; color: string; width: number; link?: string; glue?: boolean };
+  type Lines = Word[][];
+  const spaceWidth = (face: string, size: number) => doc.font(face).fontSize(size).widthOfString(" ");
+  // A word wider than the column (a long web address) breaks after "/" or "-" where it can.
+  const breakWord = (word: Word, size: number, width: number): Word[] => {
+    doc.font(word.face).fontSize(size);
+    if (word.width <= width) return [word];
+    const parts: Word[] = [];
+    let rest = word.text;
+    while (rest) {
+      let end = rest.length;
+      while (end > 1 && doc.widthOfString(rest.slice(0, end)) > width) end--;
+      if (end < rest.length) {
+        const soft = Math.max(rest.lastIndexOf("/", end - 1), rest.lastIndexOf("-", end - 1));
+        if (soft > end * 0.4) end = soft + 1;
+      }
+      const text = rest.slice(0, end);
+      parts.push({ ...word, text, width: doc.widthOfString(text), glue: parts.length ? false : word.glue });
+      rest = rest.slice(end);
+    }
+    return parts;
+  };
+  const layout = (runs: Run[], size: number, width: number, color = C.ink): Lines => {
+    const words: (Word | "break")[] = [];
+    let endsInSpace = true;
+    for (const run of runs) {
+      doc.font(run.face).fontSize(size);
+      run.text.split(/(\n)/).forEach((part, partIndex) => {
+        if (part === "\n") { words.push("break"); return; }
+        const previous = words.at(-1);
+        const glued = partIndex === 0 && !endsInSpace && !/^\s/.test(part) && previous !== undefined && previous !== "break";
+        part.split(/\s+/).filter(Boolean).forEach((text, index) => {
+          doc.font(run.face).fontSize(size);
+          const word = { text, face: run.face, color: run.color ?? color, width: doc.widthOfString(text), link: run.link, glue: index === 0 && glued };
+          words.push(...breakWord(word, size, width));
+        });
+      });
+      if (run.text) endsInSpace = /\s$/.test(run.text);
+    }
+    const measure = (line: Word[]) => line.reduce((sum, word, index) =>
+      sum + word.width + (index && !word.glue ? spaceWidth(word.face, size) : 0), 0);
+    const lines: Lines = [];
+    let current: Word[] = [], used = 0;
+    for (const word of words) {
+      if (word === "break") { lines.push(current); current = []; used = 0; continue; }
+      const add = current.length ? (word.glue ? 0 : spaceWidth(word.face, size)) + word.width : word.width;
+      if (current.length && used + add > width) {
+        // Glued words travel to the next line together with the word they follow.
+        const carried = [word];
+        while (current.length > 1 && carried[0].glue) carried.unshift(current.pop()!);
+        lines.push(current);
+        current = carried;
+        used = measure(carried);
+      } else {
+        current.push(word);
+        used += add;
+      }
+    }
+    if (current.length) lines.push(current);
+    return lines;
+  };
+  const drawLine = (line: Word[], x: number, yy: number, size: number) => {
+    let cx = x;
+    line.forEach((word, index) => {
+      if (index && !word.glue) cx += spaceWidth(word.face, size);
+      doc.font(word.face).fontSize(size).fillColor(word.color)
+        .text(word.text, cx, yy, { lineBreak: false });
+      if (word.link) doc.link(cx, yy, word.width, size * 1.25, word.link);
+      cx += word.width;
+    });
+  };
+  const drawLines = (lines: Lines, x: number, yy: number, size: number, lead: number) => {
+    lines.forEach((line, index) => drawLine(line, x, yy + index * lead, size));
+    return yy + lines.length * lead;
+  };
+  const label = (value: string, x: number, yy: number, size: number,
+    options: { face?: string; color?: string; spacing?: number; width?: number; align?: "left" | "right" } = {}) => {
+    doc.font(options.face ?? "SansBold").fontSize(size).fillColor(options.color ?? C.muted)
+      .text(value, x, yy, {
+        width: options.width, align: options.align ?? "left",
+        characterSpacing: options.spacing ?? 0, lineBreak: false,
+      });
+  };
+  const rule = (yy: number, weight = 0.6, color = C.line, x = M, width = W) => {
+    doc.save().rect(x, yy, width, weight).fill(color).restore();
+  };
+  const tidy = (value: string) => clean(value).replace(/\s+([.,;:)])/g, "$1").replace(/\s+/g, " ").trim();
+
+  // ---------- Article content as a list of pieces ----------
+  type Chart = { title: string; description?: string; unit?: string; yMax?: number; data: { name: string; value: number }[] };
+  type Piece =
+    | { kind: "heading"; text: string; depth: number }
+    | { kind: "text" | "quote"; runs: Run[] }
+    | { kind: "item"; runs: Run[]; marker: string }
+    | { kind: "figure"; source: string; alt: string; title: string }
+    | { kind: "table"; rows: string[][] }
+    | { kind: "chart"; spec: Chart };
+  const asText = (node: Node) => inline(node).replace(/\s+/g, " ").trim();
+  // Running text keeps its links: the linked words are teal and clickable, the address is not printed.
+  const runsOf = (node: Node, face: string): Run[] => {
+    const runs: Run[] = [];
+    const walk = (child: Node, link?: string) => {
+      if (child.type === "image" || child.type === "imageReference") return;
+      if (child.type === "link" && child.url && /^https?:/i.test(child.url)) {
+        (child.children || []).forEach((grandchild) => walk(grandchild, child.url));
+        return;
+      }
+      if (child.type === "break") { runs.push({ text: "\n", face }); return; }
+      if (child.type === "footnoteReference") { runs.push({ text: `[${child.identifier}]`, face }); return; }
+      if (child.value !== undefined && !child.children) {
+        const value = child.type === "html" ? child.value.replace(/<[^>]+>/g, "") : child.value;
+        runs.push({ text: clean(value).replace(/\s+/g, " "), face, color: link ? C.teal : undefined, link });
+        return;
+      }
+      (child.children || []).forEach((grandchild) => walk(grandchild, link));
+    };
+    walk(node);
+    return runs;
+  };
+  const hasText = (runs: Run[]) => runs.some((run) => run.text.trim());
+  const pieces: Piece[] = [];
+  for (const block of splitContent(post.content)) {
+    if (block.type === "chart") {
+      pieces.push({ kind: "chart", spec: block.spec });
+      continue;
+    }
+    for (const node of parse(block.content).children || []) {
+      if (node.type === "heading") {
+        const text = asText(node);
+        // The reference list is printed from the article's reference data below.
+        if (text && !/^(references|sources)$/i.test(text)) pieces.push({ kind: "heading", text, depth: node.depth ?? 2 });
+      } else if (node.type === "paragraph") {
+        const runs = runsOf(node, "Serif");
+        if (hasText(runs)) pieces.push({ kind: "text", runs });
+        for (const fig of imagesIn(node)) {
+          if (fig.url) pieces.push({ kind: "figure", source: fig.url, alt: fig.alt || "", title: fig.title || "" });
+        }
+      } else if (node.type === "image" && node.url) {
+        pieces.push({ kind: "figure", source: node.url, alt: node.alt || "", title: node.title || "" });
+      } else if (node.type === "blockquote") {
+        const runs = runsOf(node, "SerifItalic");
+        if (hasText(runs)) pieces.push({ kind: "quote", runs });
+      } else if (node.type === "list") {
+        for (const [index, item] of (node.children || []).entries()) {
+          const runs = runsOf(item, "Serif");
+          if (hasText(runs)) pieces.push({ kind: "item", runs, marker: node.ordered ? `${(node.start || 1) + index}.` : "•" });
+        }
+      } else if (node.type === "table") {
+        pieces.push({ kind: "table", rows: (node.children || []).map((row) => (row.children || []).map(asText)) });
+      } else if (node.type === "html" && node.value) {
+        const text = node.value.replace(/<[^>]+>/g, "").trim();
+        if (text) pieces.push({ kind: "text", runs: [{ text, face: "Serif" }] });
+      }
+    }
+  }
+
+  // ---------- Pages ----------
+  let y = FIRST_TOP, pageTop = FIRST_TOP;
+  const newPage = () => { doc.addPage(); y = TOP; pageTop = TOP; };
+  const atTop = () => y <= pageTop + 0.5;
+
+  // Figures and charts never split. One that does not fit waits for the next
+  // page while the text carries on, so pages do not end in large gaps.
+  type Float = { height: number; draw: () => void };
+  const waiting: Float[] = [];
+  const placeWaiting = () => {
+    while (waiting.length && y + waiting[0].height <= BOTTOM) waiting.shift()!.draw();
+  };
+  const breakPage = () => { newPage(); placeWaiting(); };
+  const flushWaiting = () => { while (waiting.length) breakPage(); };
+  const placeFloat = (float: Float) => {
+    if (!waiting.length && y + float.height <= BOTTOM) float.draw();
+    else waiting.push(float);
+  };
+
+  // Running text splits between pages, keeping at least two lines on each side.
+  const placeText = (lines: Lines, x: number, size: number, lead: number, after: number) => {
+    let index = 0;
+    while (index < lines.length) {
+      const left = lines.length - index;
+      let take = Math.min(left, Math.floor((BOTTOM - y) / lead));
+      if (take < left) {
+        if (left - take < 2) take = left - 2;
+        if (take < 2) { breakPage(); continue; }
+      }
+      for (let k = 0; k < take; k++) drawLine(lines[index + k], x, y + k * lead, size);
+      y += take * lead;
+      index += take;
+      if (index < lines.length) breakPage();
+    }
+    y += after;
+  };
+
+  // Page one: masthead, title, article facts.
   newPage();
+  y = pageTop = FIRST_TOP;
   try {
     const logo = await imageBuffer("/brand/abyss-logo.png");
-    if (logo) doc.image(logo, M, y - 2, { fit: [24, 24] });
+    if (logo) doc.image(logo, M, y, { fit: [22, 22] });
   } catch { /* The name remains as a text masthead if the logo is absent. */ }
-  copy(site.name, M + 31, y + 1, 210, "SerifItalic", 15, 0);
-  const issueShort = issue
-    ? "VOL. " + issue.volume + " · NO. " + issue.number + " · " + issue.label.toUpperCase()
-    : "A SCIENCE JOURNAL FOR EVERYONE";
-  copy((post.articleType || "Research article").toUpperCase(), PAGE_W - M - 225, y, 225, "SansBold", 7.5, 0, "right", C.muted);
-  copy(issueShort + (post.articleCode ? " · " + post.articleCode : ""), PAGE_W - M - 245, y + 12, 245,
-    "Sans", 6.7, 0, "right", C.muted);
+  label(site.name, M + 29, y + 4, 15, { face: "SerifItalic", color: C.navy });
+  const issueLine = issue ? `Vol. ${issue.volume} · No. ${issue.number} · ${issue.label}` : site.name;
+  label(issueLine.toUpperCase(), M, y + 1, 7.4, { face: "Sans", spacing: 0.37, width: W, align: "right" });
+  label(site.supportingDescription.toUpperCase(), M, y + 12, 7.4, { face: "Sans", spacing: 0.37, width: W, align: "right" });
   y += 31;
+  rule(y, 2, C.navy);
+  y += 22;
+  label((post.articleType || "Research article").toUpperCase(), M, y, 8.2, { color: C.teal, spacing: 1.15 });
+  y += 17;
+  y = drawLines(layout([{ text: post.title, face: "SerifMedium" }], 29, W, C.navy), M, y, 29, 31.3);
+  if (post.excerpt) {
+    y += 8;
+    y = drawLines(layout([{ text: post.excerpt, face: "SerifItalic" }], 13.5, 430, C.muted), M, y, 13.5, 18.2);
+  }
+  y += 16;
   rule(y);
-  y += 14;
-  y = copy(post.title, M, y, W, "SerifMedium", 23, 2);
-  y += 3;
-  y = copy(post.excerpt, M, y, W, "SerifItalic", 11.7, 2, "left", C.muted);
-  y += 11;
+  y += 8;
   const published = post.publishedAt
     ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(post.publishedAt))
     : "Unpublished";
-  y = copy(post.author + " · " + site.name + " · Published " + published, M, y, W, "SansMedium", 8, 1);
-  y += 14;
-  rule(y);
-  y += 12;
+  const articleUrl = `${publicationUrl()}/articles/${post.slug}`;
+  const facts: { term: string; value: string; link?: string }[] = [
+    { term: "Author", value: post.author || site.name },
+    { term: "Published", value: published },
+    { term: "Article", value: [post.articleCode, post.readingTime ? `${post.readingTime} min read` : ""].filter(Boolean).join(" · ") },
+    { term: "Read online", value: `${host}/articles/${post.slug}`, link: articleUrl },
+  ];
+  const shares = [0.7, 1, 1, 1.6], factGap = 14;
+  const unit = (W - factGap * (shares.length - 1)) / shares.reduce((a, b) => a + b, 0);
+  let factX = M, factBottom = y;
+  facts.forEach((fact, index) => {
+    const width = shares[index] * unit;
+    label(fact.term.toUpperCase(), factX, y, 7, { spacing: 0.7 });
+    const lines = layout([{ text: fact.value, face: "SansMedium", link: fact.link }], 8.8, width, C.ink);
+    factBottom = Math.max(factBottom, drawLines(lines, factX, y + 12, 8.8, 11.9));
+    factX += width + factGap;
+  });
+  y = factBottom + 16;
 
+  // At a glance: the article's abstract, in a full-width box.
   const feature = articleFeatures(post);
-  const abstract = post.abstract?.length
+  const abstract = (post.abstract?.length
     ? post.abstract
     : feature.atAGlance
       ? [{ label: "What we know", text: feature.atAGlance.known },
         { label: "What we don't know", text: feature.atAGlance.unknown },
         { label: "What to watch", text: feature.atAGlance.watch }]
-      : [];
-  for (const item of abstract) {
-    const label = item.label.replace(/[.\s]+$/, "") + ".";
-    const combined = label + "  " + item.text;
-    const h = height(combined, W, "Sans", 8.35, 2);
-    if (y + h + 6 > BOTTOM) newPage();
-    y = copy(combined, M, y, W, "Sans", 8.35, 2);
-    y += 6;
+      : []).filter((item) => item.text?.trim() && item.label !== "Short answer");
+  if (abstract.length) {
+    const VERDICTS = /(Shown|Promising but small|Tested, no clear benefit|Not shown)\.(?=\s|$)/g;
+    const verdictRuns = (text: string): Run[] => {
+      const runs: Run[] = [];
+      let last = 0;
+      for (const match of text.matchAll(VERDICTS)) {
+        const at = match.index ?? 0;
+        // Only a verdict that opens a sentence is set in bold.
+        if (at > 0 && !/[.!?]\s+$/.test(text.slice(0, at))) continue;
+        runs.push({ text: text.slice(last, at), face: "Sans" }, { text: match[0], face: "SansBold", color: C.teal });
+        last = at + match[0].length;
+      }
+      runs.push({ text: text.slice(last), face: "Sans" });
+      return runs.filter((run) => run.text.trim());
+    };
+    const PAD_X = 14, LABEL_W = 100, COL_GAP = 12, SIZE = 9, LEAD = 12.8, ROW_GAP = 8;
+    const textW = W - 2 * PAD_X - LABEL_W - COL_GAP;
+    const rows = abstract.map((item) => {
+      const answer = /what this means/i.test(item.label);
+      const term = layout([{ text: item.label, face: "SansBold" }], SIZE, LABEL_W, C.navy);
+      const text = layout(answer ? [{ text: item.text, face: "SansBold", color: C.navy }] : verdictRuns(item.text), SIZE, textW, C.ink);
+      return { term, text, height: Math.max(term.length, text.length) * LEAD };
+    });
+    const boxH = 3 + 12 + 8.2 + 10 + rows.reduce((sum, row) => sum + row.height, 0) + ROW_GAP * (rows.length - 1) + 13;
+    if (y + boxH > BOTTOM) newPage();
+    doc.save().rect(M, y, W, boxH).fill(C.tint).restore();
+    rule(y, 3, C.navy);
+    label("AT A GLANCE", M + PAD_X, y + 15, 8.2, { color: C.navy, spacing: 1.15 });
+    let rowY = y + 15 + 8.2 + 10;
+    for (const row of rows) {
+      drawLines(row.term, M + PAD_X, rowY, SIZE, LEAD);
+      drawLines(row.text, M + PAD_X + LABEL_W + COL_GAP, rowY, SIZE, LEAD);
+      rowY += row.height + ROW_GAP;
+    }
+    y += boxH;
   }
-  if (abstract.length) { y += 5; rule(y); y += 10; }
+  y += 20;
+  pageTop = y;
 
-  const events: Piece[] = [];
-  const splitText = (value: string, kind: "text" | "quote" = "text") => {
-    const words = value.trim().split(/\s+/).filter(Boolean);
-    // Short fragments permit balanced columns and avoid a giant paragraph
-    // running over the bottom edge of a page.
-    for (let i = 0; i < words.length; i += 53) {
-      events.push({ kind, text: words.slice(i, i + 53).join(" "), continuation: i > 0 });
-    }
-  };
-  for (const block of splitContent(post.content)) {
-    if (block.type === "chart") {
-      events.push({ kind: "chart", spec: block.spec });
-      continue;
-    }
-    for (const node of parse(block.content).children || []) {
-      if (node.type === "heading") {
-        events.push({ kind: "heading", text: asText(node) });
-      } else if (node.type === "paragraph") {
-        const textValue = asText(node);
-        if (textValue) splitText(textValue);
-        for (const fig of imagesIn(node)) {
-          if (fig.url) events.push({ kind: "figure", source: fig.url, alt: fig.alt || "", title: fig.title || "" });
-        }
-      } else if (node.type === "image" && node.url) {
-        events.push({ kind: "figure", source: node.url, alt: node.alt || "", title: node.title || "" });
-      } else if (node.type === "blockquote") {
-        splitText(asText(node), "quote");
-      } else if (node.type === "list") {
-        for (const [index, item] of (node.children || []).entries()) {
-          const prefix = node.ordered ? String((node.start || 1) + index) + ". " : "• ";
-          splitText(prefix + asText(item));
-        }
-      } else if (node.type === "table") {
-        events.push({
-          kind: "table",
-          rows: (node.children || []).map((row) => (row.children || []).map(asText)),
-        });
-      } else if (node.type === "html" && node.value) {
-        const value = node.value.replace(/<[^>]+>/g, "").trim();
-        if (value) splitText(value);
-      }
-    }
-  }
+  // ---------- Body ----------
+  let sectionNumber = 0, figureNumber = 0;
 
-  type TextPiece = Extract<Piece, { kind: "text" | "heading" | "quote" }>;
-  const pending: TextPiece[] = [];
-  const params = (part: TextPiece) => {
-    if (part.kind === "heading")
-      return { face: "SansBold", size: 10.25, gap: 2.5, above: 8 };
-    if (part.kind === "quote")
-      return { face: "SerifItalic", size: 10.2, gap: 3, above: 5 };
-    return { face: "Serif", size: 9.7, gap: part.continuation ? 0 : 7, above: 0 };
-  };
-  const pieceHeight = (part: TextPiece) => {
-    const p = params(part);
-    return height(part.text, CW, p.face, p.size, 2.4) + p.gap + p.above;
-  };
-  const placePiece = (part: TextPiece, x: number, yy: number) => {
-    const p = params(part);
-    const top = yy + p.above;
-    return copy(part.text, x, top, CW, p.face, p.size, 2.4,
-      part.kind === "text" ? "justify" : "left") + p.gap;
-  };
-  const flushColumns = () => {
-    const queue = pending.splice(0);
-    while (queue.length) {
-      if (y > BOTTOM - 70) newPage();
-      const available = BOTTOM - y;
-      const sum = queue.reduce((total, part) => total + pieceHeight(part), 0);
-      const target = Math.min(available, Math.max(35, sum / 2));
-      const ys = [y, y];
-      let placed = 0;
-      for (let col = 0; col < 2; col++) {
-        while (queue.length) {
-          const part = queue[0], h = pieceHeight(part);
-          const used = ys[col] - y;
-          if (h > BOTTOM - ys[col]) break;
-          if (part.kind === "heading" && queue.length > 1 &&
-              h + pieceHeight(queue[1]) > BOTTOM - ys[col]) break;
-          if (col === 0 && used > 0 && used + h > target && queue.length > 1) break;
-          queue.shift();
-          ys[col] = placePiece(part, M + col * (CW + GAP), ys[col]);
-          placed++;
-        }
-      }
-      if (!placed) {
-        if (y <= TOP + 1) throw new Error("An article paragraph does not fit on an A4 page.");
-        newPage();
-        continue;
-      }
-      y = Math.max(...ys) + 8;
-      if (queue.length) newPage();
+  const placeHeading = (text: string, depth: number) => {
+    flushWaiting();
+    const numbered = depth <= 2;
+    const size = numbered ? 13.4 : 11.8, lead = size * 1.25;
+    const lines = layout([{ text, face: "SansBold" }], size, TW, C.navy);
+    const above = atTop() ? 0 : numbered ? 14 : 8;
+    if (y + above + 4 + lines.length * lead + 8 + 3 * BODY_LEAD > BOTTOM) breakPage();
+    else y += above;
+    if (numbered) {
+      sectionNumber++;
+      label(String(sectionNumber), M, y - 2, 23, { face: "SerifMedium", color: C.teal, width: RAIL, align: "right" });
     }
+    y = drawLines(lines, TX, y + 4, size, lead) + 8;
   };
 
-  const figureCaption = (alt: string, title: string) => {
-    const a = clean(alt).trim(), t = clean(title).trim();
-    if (!t) return a;
-    if (!a || t.toLowerCase().startsWith(a.toLowerCase())) return t;
-    // If both fields carry a Figure N. prefix, prefer the longer title.
-    if (/^Figure \d+\./i.test(a) && /^Figure \d+\./i.test(t)) return t;
-    return a + " " + t;
-  };
-  const renderFigure = async (part: Extract<Piece, { kind: "figure" }>) => {
-    const img = await imageBuffer(part.source);
-    if (!img) {
-      // Do not silently publish another download full of broken-figure notices.
-      throw new Error("Unable to load the published article figure: " + part.source);
-    }
+  const figureFloat = async (piece: Extract<Piece, { kind: "figure" }>): Promise<Float> => {
+    const img = await imageBuffer(piece.source);
+    // Do not publish a download with a missing figure.
+    if (!img) throw new Error("Unable to load the published article figure: " + piece.source);
     const meta = await sharp(img).metadata();
     const ratio = (meta.height || 1) / (meta.width || 1);
-    const imageH = Math.min(224, Math.max(112, W * ratio));
-    const caption = figureCaption(part.alt, part.title);
-    const capH = caption ? height(caption, W - 38, "Sans", 7.4, 1.5) : 0;
-    const total = imageH + capH + 29;
-    if (y + total > BOTTOM) newPage();
-    rule(y);
-    const top = y + 10;
-    doc.image(img, M, top, { fit: [W, imageH], align: "center", valign: "center" });
-    y = top + imageH + 5;
-    if (caption) y = copy(caption, M + 36, y, W - 36, "Sans", 7.4, 1.5);
-    y += 14;
+    const numbered = tidy(piece.alt).match(/^Figure\s+(\d+)[.:]?\s*/i);
+    figureNumber = numbered ? Number(numbered[1]) : figureNumber + 1;
+    const number = figureNumber;
+    let heading = numbered ? tidy(piece.alt).slice(numbered[0].length) : tidy(piece.alt);
+    let body = tidy(piece.title);
+    if (body && heading && body.toLowerCase().startsWith(heading.toLowerCase())) body = body.slice(heading.length).trim();
+    if (heading && !/[.?!]$/.test(heading)) heading += ".";
+    const caption = layout([
+      ...(heading ? [{ text: heading + " ", face: "SansBold", color: C.navy }] : []),
+      ...(body ? [{ text: body, face: "Sans" }] : []),
+    ], 9.2, TW, C.ink);
+    const captionH = Math.max(caption.length * 13.3, 12);
+    const frame = 6 + 1.4 + 8 + 8 + captionH + 14;
+    const imageH = Math.min(W * ratio, BOTTOM - TOP - frame);
+    return {
+      height: frame + imageH,
+      draw: () => {
+        if (!atTop()) y += 6;
+        rule(y, 1.4, C.navy);
+        y += 1.4 + 8;
+        doc.image(img, M, y, { fit: [W, imageH], align: "center", valign: "center" });
+        y += imageH + 8;
+        label(`FIGURE ${number}`, M, y + 1, 7.8, { color: C.teal, spacing: 0.94 });
+        drawLines(caption, TX, y, 9.2, 13.3);
+        y += captionH + 14;
+      },
+    };
   };
 
-  const renderTable = (rows: string[][]) => {
+  const chartFloat = (spec: Chart): Float | null => {
+    const rows = spec.data || [];
+    if (!rows.length) return null;
+    const title = layout([{ text: spec.title, face: "SansBold" }], 11.6, W, C.navy);
+    const description = spec.description ? layout([{ text: spec.description, face: "Sans" }], 9.2, W, C.muted) : [];
+    const LABEL_W = 170, VALUE_W = 64, BAR_X = M + LABEL_W, BAR_W = W - LABEL_W - VALUE_W - 8;
+    const bars = rows.map((row) => {
+      const name = layout([{ text: row.name, face: "Sans" }], 9.2, LABEL_W - 10, C.ink);
+      return { row, name, height: Math.max(22, name.length * 12.6 + 8) };
+    });
+    const maximum = Math.max(1, spec.yMax || 0, ...rows.map((row) => Number(row.value) || 0));
+    const height = 6 + 1.4 + 10 + title.length * 15 + 4 + (description.length ? description.length * 13 + 8 : 0)
+      + bars.reduce((sum, bar) => sum + bar.height, 0) + 16;
+    return {
+      height,
+      draw: () => {
+        if (!atTop()) y += 6;
+        rule(y, 1.4, C.navy);
+        y += 1.4 + 10;
+        y = drawLines(title, M, y, 11.6, 15) + 4;
+        if (description.length) y = drawLines(description, M, y, 9.2, 13) + 8;
+        for (const bar of bars) {
+          const value = Number(bar.row.value) || 0;
+          drawLines(bar.name, M, y + 4, 9.2, 12.6);
+          doc.save().rect(BAR_X, y + 6, BAR_W * Math.max(0, value / maximum), 10).fill(C.teal).restore();
+          label(String(value) + (spec.unit ? (spec.unit === "%" ? "%" : " " + spec.unit) : ""), PAGE_W - M - VALUE_W, y + 4.5, 9.2,
+            { face: "SansMedium", color: C.ink, width: VALUE_W, align: "right" });
+          y += bar.height;
+        }
+        y += 16;
+      },
+    };
+  };
+
+  const placeTable = (rows: string[][]) => {
     if (!rows.length) return;
+    flushWaiting();
     const count = Math.max(1, ...rows.map((row) => row.length));
     const widths = count === 5
-      ? [0.24, 0.21, 0.21, 0.17, 0.17].map((n) => n * W)
-      : Array.from({ length: count }, (_, i) => i === 0 ? W * 0.30 : W * 0.70 / (count - 1 || 1));
-    const oneRow = (row: string[], header: boolean) => {
-      const heights = widths.map((cw, i) => height(row[i] || "", cw - 9,
-        header ? "SansBold" : i === 0 ? "SansBold" : "Sans", header ? 7.25 : 7.45, 1.4));
-      const h = Math.max(14, ...heights) + 9;
-      if (y + h + 8 > BOTTOM) newPage();
-      rule(y);
+      ? [0.24, 0.19, 0.19, 0.19, 0.19].map((share) => share * W)
+      : Array.from({ length: count }, (_, i) => (i === 0 ? W * 0.3 : (W * 0.7) / (count - 1 || 1)));
+    const cells = (row: string[], header: boolean) => widths.map((width, i) =>
+      layout([{ text: header ? (row[i] || "").toUpperCase() : row[i] || "", face: header || i === 0 ? "SansBold" : "Sans" }],
+        header ? 7.8 : 9, width - 10, header ? C.navy : C.ink));
+    const rowHeight = (lines: Lines[], header: boolean) =>
+      Math.max(...lines.map((cell) => cell.length)) * (header ? 11 : 12.6) + 10;
+    const drawRow = (lines: Lines[], header: boolean) => {
+      const h = rowHeight(lines, header);
+      rule(y, header ? 1.4 : 0.6, header ? C.navy : C.line);
       let x = M;
-      for (let i = 0; i < count; i++) {
-        const v = header ? (row[i] || "").toUpperCase() : (row[i] || "");
-        copy(v, x + 3, y + 5, widths[i] - 9,
-          header || i === 0 ? "SansBold" : "Sans",
-          header ? 7.25 : 7.45, 1.4);
+      lines.forEach((cell, i) => {
+        drawLines(cell, x + 4, y + 6, header ? 7.8 : 9, header ? 11 : 12.6);
         x += widths[i];
-      }
+      });
       y += h;
     };
-    if (y > BOTTOM - 120) newPage();
-    rows.forEach((row, i) => oneRow(row, i === 0));
+    const header = cells(rows[0], true);
+    const body = rows.slice(1).map((row) => cells(row, false));
+    if (!atTop()) y += 6;
+    if (y + rowHeight(header, true) + (body[0] ? rowHeight(body[0], false) : 0) > BOTTOM) breakPage();
+    drawRow(header, true);
+    for (const row of body) {
+      if (y + rowHeight(row, false) > BOTTOM) {
+        rule(y);
+        breakPage();
+        drawRow(header, true); // The column names repeat on a new page.
+      }
+      drawRow(row, false);
+    }
     rule(y);
-    y += 15;
+    y += 16;
   };
 
-  const renderChart = (spec: Extract<Piece, { kind: "chart" }>["spec"]) => {
-    const rows = spec.data || [];
-    if (!rows.length) return;
-    const barH = Math.max(16, Math.min(23, 140 / rows.length));
-    const chartH = 47 + rows.length * barH;
-    if (y + chartH + 15 > BOTTOM) newPage();
-    rule(y);
-    y += 10;
-    y = copy(spec.title, M, y, W, "SansBold", 9.5, 1.6) + 4;
-    if (spec.description) y = copy(spec.description, M, y, W, "Sans", 7.6, 1.5, "left", C.muted) + 5;
-    const maximum = Math.max(1, spec.yMax || 0, ...rows.map((row) => Number(row.value) || 0));
-    const labelW = 150;
-    for (const row of rows) {
-      const val = Number(row.value) || 0;
-      copy(row.name, M, y + 2, labelW - 6, "Sans", 7.2, 1);
-      doc.save().rect(M + labelW, y + 2, (W - labelW - 56) * Math.max(0, val / maximum), 8)
-        .fill(C.teal).restore();
-      copy(String(val) + (spec.unit ? " " + spec.unit : ""), PAGE_W - M - 51, y + 1, 51,
-        "SansMedium", 7.1, 1, "right");
-      y += barH;
-    }
-    y += 14;
-  };
-
-  for (const event of events) {
-    if (event.kind === "text" || event.kind === "heading" || event.kind === "quote") {
-      pending.push(event);
-      continue;
-    }
-    flushColumns();
-    if (event.kind === "figure") await renderFigure(event);
-    else if (event.kind === "table") renderTable(event.rows);
-    else if (event.kind === "chart") renderChart(event.spec);
+  // Load every figure before laying out, so a missing one stops the download early.
+  const floats = new Map<Piece, Float | null>();
+  for (const piece of pieces) {
+    if (piece.kind === "figure") floats.set(piece, await figureFloat(piece));
+    if (piece.kind === "chart") floats.set(piece, chartFloat(piece.spec));
   }
-  flushColumns();
 
-  // Reference end matter is also two-column, exactly as in the supplied print.
+  for (const piece of pieces) {
+    if (piece.kind === "heading") placeHeading(piece.text, piece.depth);
+    else if (piece.kind === "text") {
+      placeText(layout(piece.runs, BODY_SIZE, TW), TX, BODY_SIZE, BODY_LEAD, PARA_GAP);
+    } else if (piece.kind === "quote") {
+      placeText(layout(piece.runs, BODY_SIZE, TW - 16, C.muted), TX + 16, BODY_SIZE, BODY_LEAD, PARA_GAP);
+    } else if (piece.kind === "item") {
+      const lines = layout(piece.runs, BODY_SIZE, TW - 16);
+      if (y + 2 * BODY_LEAD > BOTTOM) breakPage();
+      label(piece.marker, TX, y, BODY_SIZE, { face: "Serif", color: C.teal });
+      placeText(lines, TX + 16, BODY_SIZE, BODY_LEAD, 6);
+    } else if (piece.kind === "table") placeTable(piece.rows);
+    else {
+      const float = floats.get(piece);
+      if (float) placeFloat(float);
+    }
+  }
+  flushWaiting();
+
+  // ---------- End matter: references in a full-width box, then the note ----------
   const refs = post.references ?? CITATIONS_BY_SLUG[post.slug] ?? [];
   if (refs.length) {
-    const half = Math.ceil(refs.length / 2);
-    const cells = refs.map((ref) =>
-      String(ref.id) + ". " + ref.title + ". " + ref.detail + (ref.url ? " " + ref.url : ""));
-    const perColumn = [
-      cells.slice(0, half), cells.slice(half),
-    ];
-    const columnHeights = perColumn.map((col) =>
-      col.reduce((sum, item) => sum + height(item, CW - 12, "Sans", 7.55, 1.9) + 6, 0));
-    if (y + Math.max(...columnHeights) + 55 > BOTTOM) newPage();
-    rule(y);
-    y += 11;
-    y = copy("REFERENCES", M, y, W, "SansBold", 8, 0) + 10;
-    const start = y;
-    for (let col = 0; col < 2; col++) {
-      let ry = start;
-      for (const item of perColumn[col]) {
-        if (ry + height(item, CW - 12, "Sans", 7.55, 1.9) > BOTTOM) {
-          newPage();
-          ry = TOP;
-        }
-        ry = copy(item, M + col * (CW + GAP) + 8, ry, CW - 12, "Sans", 7.55, 1.9) + 7;
+    const PAD_X = 14, NUM_W = 18, GAP = 10, SIZE = 8.8, LEAD = 12.5, ITEM_GAP = 5.2;
+    const textW = W - 2 * PAD_X - NUM_W - GAP;
+    const items = refs.map((ref) => {
+      const text = tidy([ref.title, ref.detail].filter(Boolean).join(" "));
+      const runs: Run[] = [{ text, face: "Sans" }];
+      if (ref.url) runs.push({ text: " " + ref.url.replace(/^https?:\/\//, ""), face: "Sans", color: C.teal, link: ref.url });
+      const lines = layout(runs, SIZE, textW, C.ink);
+      return { id: String(ref.id), lines, height: lines.length * LEAD };
+    });
+    if (!atTop()) y += 18;
+    let index = 0, first = true;
+    while (index < items.length) {
+      const top = y, head = 3 + 12 + 8.2 + 10;
+      let used = head, end = index;
+      while (end < items.length && top + used + items[end].height + 13 <= BOTTOM) {
+        used += items[end].height + ITEM_GAP;
+        end++;
       }
-      y = Math.max(y, ry);
+      if (end === index) { newPage(); continue; }
+      used -= ITEM_GAP;
+      doc.save().rect(M, top, W, used + 13).fill(C.tint).restore();
+      rule(top, 3, C.navy);
+      label(first ? "REFERENCES" : "REFERENCES, CONTINUED", M + PAD_X, top + 15, 8.2, { color: C.navy, spacing: 1.15 });
+      let itemY = top + head;
+      for (const item of items.slice(index, end)) {
+        label(item.id, M + PAD_X, itemY, SIZE, { color: C.teal, width: NUM_W, align: "right" });
+        drawLines(item.lines, M + PAD_X + NUM_W + GAP, itemY, SIZE, LEAD);
+        itemY += item.height + ITEM_GAP;
+      }
+      y = top + used + 13;
+      index = end;
+      first = false;
+      if (index < items.length) newPage();
     }
-    y += 10;
   }
-  if (y > BOTTOM - 25) newPage();
+  const note = layout([{
+    text: "This article explains published research for a general audience. It is for information only and is not medical advice. © "
+      + new Date().getUTCFullYear() + " " + site.name + ". Free to read.",
+    face: "Sans",
+  }], 9, W - 52, C.ink);
+  if (y + 16 + 9 + note.length * 13 > BOTTOM) newPage();
+  else y += 16;
   rule(y);
-  y = copy("This article explains published research for a general audience. It is not medical advice. © " +
-    new Date().getUTCFullYear() + " " + site.name + ". Free to read.", M, y + 9, W, "Sans", 7.3, 1.1, "left", C.muted);
+  y += 9;
+  label("NOTE", M, y + 1, 7.2, { spacing: 0.86 });
+  drawLines(note, M + 52, y, 9, 13);
 
-  // Fixed folios: consistent running footer and real page count.
+  // ---------- Running head and folio on every page ----------
   const pages = doc.bufferedPageRange();
+  const imprint = issue ? `${site.name} · Vol. ${issue.volume} · No. ${issue.number} · ${host}` : `${site.name} · ${host}`;
   for (let page = pages.start; page < pages.start + pages.count; page++) {
     doc.switchToPage(page);
-    rule(798);
-    const imprint = issue
-      ? (site.name + " · VOL. " + issue.volume + " · NO. " + issue.number + " · " + issue.label).toUpperCase()
-      : site.name.toUpperCase();
-    copy(imprint, M, 805, W - 65, "Sans", 6.6, 0, "left", C.muted);
-    copy(String(page + 1) + " / " + String(pages.count), PAGE_W - M - 60, 805,
-      60, "Sans", 6.6, 0, "right", C.muted);
+    if (page > pages.start) {
+      const code = post.articleCode || "";
+      doc.font("SansMedium").fontSize(7.2);
+      const room = W - (code ? doc.widthOfString(code, { characterSpacing: 0.58 }) + 24 : 0);
+      let head = post.title.toUpperCase();
+      while (head.length > 8 && doc.widthOfString(head, { characterSpacing: 0.58 }) > room) head = head.slice(0, -2).trimEnd() + "…";
+      label(head, M, 40, 7.2, { face: "SansMedium", spacing: 0.58 });
+      if (code) label(code, M, 40, 7.2, { face: "SansMedium", spacing: 0.58, width: W, align: "right" });
+      rule(54.2);
+    }
+    rule(FOOT_RULE);
+    label(imprint, M, FOOT_RULE + 7, 7.2, { face: "Sans", spacing: 0.43 });
+    label(`${page - pages.start + 1} / ${pages.count}`, M, FOOT_RULE + 7, 7.2, { face: "Sans", spacing: 0.43, width: W, align: "right" });
   }
   doc.end();
   return complete;
