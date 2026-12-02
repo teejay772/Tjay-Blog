@@ -277,7 +277,7 @@
 .archive-next-cover { position: relative; display: flex; align-items: flex-start; padding-top: 25px; background: white; color: var(--navy); }
 .archive-next-cover .cover-name { font-size: 36px; }
 .archive-progress-label { position: absolute; left: 0; bottom: 0; width: 100%; padding: 12px; background: var(--navy); color: white; font-family: var(--font-sans); font-size: 10px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; text-align: center; }
-.upcoming-cover { border: 1.5px dashed #a69e8e; height: 228px; display: flex; align-items: center; justify-content: center; font-family: var(--font-serif); font-style: italic; font-size: 22px; }
+.upcoming-cover { border: 1.5px dashed #a69e8e; aspect-ratio: 595.28 / 841.89; display: flex; align-items: center; justify-content: center; font-family: var(--font-serif); font-style: italic; font-size: 22px; }
 .archive-upcoming { color: var(--muted-foreground); }
 /* Archive page: one section per volume, a tile per issue (cover, number and month, cover title, text). */
 .journal-volume { border-top: 8px solid var(--navy); padding: 24px 0 80px; }
@@ -703,7 +703,7 @@
 /* In-progress journal cover follows the supplied Main.html reference.
    Draft content is never linked or exposed publicly. */
 .in-progress-cover {
-  min-height: 228px;
+  aspect-ratio: 595.28 / 841.89; /* the same page shape as the issue covers beside it */
   position: relative;
   padding: 18px 0 72px;
   background: #fff;
