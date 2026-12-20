@@ -23,7 +23,11 @@ export function storedPdfKey(kind: string, id: string, filename: string, source:
 
 async function isStored(url: string) {
   try {
-    const response = await fetch(url, { method: "HEAD", cache: "no-store" });
+    const response = await fetch(url, {
+      method: "HEAD",
+      cache: "no-store",
+      signal: AbortSignal.timeout(5_000),
+    });
     return response.ok;
   } catch {
     return false;
@@ -43,7 +47,8 @@ export async function storedPdfResponse(
 
   const pdf = await build();
   try {
-    return redirectTo(await putNeonObject(key, new Uint8Array(pdf), "application/pdf"));
+    const stored = putNeonObject(key, new Uint8Array(pdf), "application/pdf");
+    return redirectTo(await withTimeout(stored, 20_000));
   } catch (error) {
     console.error("Could not store the PDF, sending it directly.", error);
     return new Response(new Uint8Array(pdf), {
@@ -66,5 +71,22 @@ function redirectTo(url: string) {
       // edit it may point to the previous copy for up to 10 minutes, which still exists.
       "Cache-Control": "public, max-age=0, s-maxage=600, stale-while-revalidate=600",
     },
+  });
+}
+
+// A slow store must not keep the reader waiting: after the limit the PDF is sent directly.
+function withTimeout<T>(promise: Promise<T>, ms: number) {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`Timed out after ${ms} ms`)), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
   });
 }
