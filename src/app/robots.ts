@@ -6,8 +6,18 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: "*",
       allow: "/",
-      // The editor desk, internal endpoints, and pages with nothing to index.
-      disallow: ["/admin", "/api/cron", "/api/upload", "/search", "/unsubscribe"],
+      // The editor desk, internal endpoints, pages with nothing to index, and the PDF
+      // downloads, which crawlers would otherwise fetch again and again.
+      disallow: [
+        "/admin",
+        "/api/cron",
+        "/api/upload",
+        "/api/download/",
+        "/articles/*/download",
+        "/issues/*/download",
+        "/search",
+        "/unsubscribe",
+      ],
     },
     sitemap: `${publicationUrl()}/sitemap.xml`,
   };
