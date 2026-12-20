@@ -26,15 +26,16 @@ const DEFAULT_HOME: HomeSettings = { source: "latest", postIds: [] };
 
 // Public pages read articles, issues, topics and home settings through these cached
 // copies, so a visit does not reach the database or rebuild the page. Each copy refreshes
-// at most hourly, and every write below clears them all at once (contentChanged).
+// at most once a day, and every write below clears them all at once (contentChanged).
 // Comments, subscribers and the newsletter queue are not cached.
 const CONTENT_TAG = "abyss-content";
+const ONE_DAY = 86_400;
 
 function cachedRead<Args extends unknown[], Result>(
   name: string,
   read: (...args: Args) => Promise<Result>,
 ) {
-  return unstable_cache(read, ["neon", name], { tags: [CONTENT_TAG], revalidate: 3600 });
+  return unstable_cache(read, ["neon", name], { tags: [CONTENT_TAG], revalidate: ONE_DAY });
 }
 
 function contentChanged() {
