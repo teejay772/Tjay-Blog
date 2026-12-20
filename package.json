@@ -15,6 +15,7 @@
   "dependencies": {
     "@neondatabase/serverless": "^1.2.0",
     "@vercel/blob": "^2.8.0",
+    "@vercel/oidc": "^3.8.10",
     "@vercel/speed-insights": "^2.0.0",
     "aws4fetch": "^1.0.20",
     "class-variance-authority": "^0.7.1",

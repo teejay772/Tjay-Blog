@@ -31,6 +31,12 @@ function shortDate(iso: string | null) {
   }).format(new Date(iso));
 }
 
+// An empty list means no page is built ahead of time: each one is built on its first
+// visit, then kept and refreshed like the rest of the site (see app/(site)/layout.tsx).
+export async function generateStaticParams() {
+  return [];
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const post = await getPostBySlug(slug);

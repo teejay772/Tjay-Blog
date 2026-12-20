@@ -1,6 +1,6 @@
 import "server-only";
 
-import { headers } from "next/headers";
+import { getVercelOidcTokenSync } from "@vercel/oidc";
 
 const DEFAULT_DATA_API_URL =
   "https://ep-steep-salad-b7nhnbdu.apirest.c-13.us-east-1.aws.neon.tech/the_abyss/rest/v1";
@@ -26,11 +26,16 @@ function literal(value: SqlValue) {
   return `'${text.replaceAll("'", "''")}'`;
 }
 
-async function oidcToken() {
-  const runtimeHeaders = await headers();
-  const token =
-    runtimeHeaders.get("x-vercel-oidc-token") ||
-    process.env.VERCEL_OIDC_TOKEN?.trim();
+// Reads the token from Vercel's request context (or VERCEL_OIDC_TOKEN at build time)
+// instead of next/headers: headers() would force every page that reads the database to
+// render on each visit, and it is not allowed inside the cached reads in store-neon.ts.
+function oidcToken() {
+  let token: string | undefined;
+  try {
+    token = getVercelOidcTokenSync()?.trim();
+  } catch {
+    token = undefined;
+  }
   if (!token) {
     throw new Error("Vercel OIDC token is unavailable for Neon access.");
   }
@@ -52,7 +57,7 @@ export function db() {
     const base =
       process.env.NEON_DATA_API_URL?.trim().replace(/\/$/, "") ||
       DEFAULT_DATA_API_URL;
-    const token = await oidcToken();
+    const token = oidcToken();
     const response = await fetch(`${base}/rpc/app_sql`, {
       method: "POST",
       headers: {
