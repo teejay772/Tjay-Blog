@@ -8,7 +8,7 @@ export async function GET(_request: Request, { params }: {params: Promise<{ name
   return new Response(new Uint8Array(data),{
     headers: {
       "Content-Type":"image/svg+xml; charset=utf-8",
-      "Cache-Control":"public, max-age=86400, stale-while-revalidate=604800",
+      "Cache-Control":"public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800",
       "X-Content-Type-Options":"nosniff"
     }
   });

@@ -37,6 +37,6 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
       { name: "IBM Plex Sans", data: sans, weight: 400, style: "normal" },
       { name: "IBM Plex Sans", data: sansBold, weight: 600, style: "normal" },
     ],
-    headers: { "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400" },
+    headers: { "Cache-Control": "public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400" },
   });
 }

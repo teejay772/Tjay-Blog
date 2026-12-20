@@ -1,7 +1,9 @@
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { SiteHeader } from "@/components/site/SiteHeader";
 
-export const dynamic = "force-dynamic";
+// Public pages are built once and kept for up to an hour; saving anything in the editing
+// desk refreshes them right away (see revalidatePath in app/admin/actions.ts).
+export const revalidate = 3600;
 
 export default async function SiteLayout({
   children,

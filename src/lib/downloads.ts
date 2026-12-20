@@ -42,7 +42,8 @@ export async function downloadResponse(kind: string, id: string) {
     headers: {
       "Content-Type": "application/pdf",
       "Content-Disposition": `attachment; filename="${filename.replace(/[^a-zA-Z0-9_.-]/g, "-")}"`,
-      "Cache-Control": "no-store",
+      // Kept on Vercel's CDN for an hour, so a PDF is not rebuilt for every download.
+      "Cache-Control": "public, max-age=0, s-maxage=3600, stale-while-revalidate=3600",
       "X-Content-Type-Options": "nosniff",
     },
   });

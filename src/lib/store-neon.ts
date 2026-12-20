@@ -18,10 +18,42 @@ import {
   legacyIssues,
 } from "@/lib/issues";
 import { db } from "@/lib/neon-db";
+import { revalidateTag, unstable_cache } from "next/cache";
 
 type Row = Record<string, unknown>;
 
 const DEFAULT_HOME: HomeSettings = { source: "latest", postIds: [] };
+
+// Public pages read articles, issues, topics and home settings through these cached
+// copies, so a visit does not reach the database or rebuild the page. Each copy refreshes
+// at most hourly, and every write below clears them all at once (contentChanged).
+// Comments, subscribers and the newsletter queue are not cached.
+const CONTENT_TAG = "abyss-content";
+
+function cachedRead<Args extends unknown[], Result>(
+  name: string,
+  read: (...args: Args) => Promise<Result>,
+) {
+  return unstable_cache(read, ["neon", name], { tags: [CONTENT_TAG], revalidate: 3600 });
+}
+
+function contentChanged() {
+  try {
+    revalidateTag(CONTENT_TAG, { expire: 0 });
+  } catch {
+    // Outside a Next.js request (for example a migration script) there is no cache to clear.
+  }
+}
+
+function afterWrite<Args extends unknown[], Result>(write: (...args: Args) => Promise<Result>) {
+  return async (...args: Args): Promise<Result> => {
+    try {
+      return await write(...args);
+    } finally {
+      contentChanged();
+    }
+  };
+}
 
 function asIso(value: unknown): string | null {
   if (value === null || value === undefined || value === "") return null;
@@ -129,7 +161,7 @@ async function rawIssueRows() {
   return (await sql`SELECT * FROM issues ORDER BY id DESC`) as Row[];
 }
 
-export async function listPostMeta(): Promise<PostMeta[]> {
+async function listPostMetaFresh(): Promise<PostMeta[]> {
   const sql = db();
   const [articleRows, issueRows] = await Promise.all([
     sql`SELECT id, slug, title, excerpt, cover_image, topic, tags, status, featured,
@@ -174,19 +206,19 @@ export async function listPostMeta(): Promise<PostMeta[]> {
   });
 }
 
-export async function getPost(id: string): Promise<Post | null> {
+async function getPostFresh(id: string): Promise<Post | null> {
   const sql = db();
   const rows = (await sql`SELECT * FROM articles WHERE id = ${id} LIMIT 1`) as Row[];
   return rows[0] ? articleFromRow(rows[0]) : null;
 }
 
-export async function getPostBySlug(slug: string): Promise<Post | null> {
+async function getPostBySlugFresh(slug: string): Promise<Post | null> {
   const sql = db();
   const rows = (await sql`SELECT * FROM articles WHERE slug = ${slug} LIMIT 1`) as Row[];
   return rows[0] ? articleFromRow(rows[0]) : null;
 }
 
-export async function listPublishedPosts(): Promise<Post[]> {
+async function listPublishedPostsFresh(): Promise<Post[]> {
   const sql = db();
   const rows = (await sql`SELECT * FROM articles
     WHERE status = 'published' AND published_at IS NOT NULL
@@ -194,7 +226,7 @@ export async function listPublishedPosts(): Promise<Post[]> {
   return rows.map(articleFromRow);
 }
 
-export async function listPostsByTopic(topic: string): Promise<Post[]> {
+async function listPostsByTopicFresh(topic: string): Promise<Post[]> {
   const sql = db();
   const rows = (await sql`SELECT * FROM articles
     WHERE status = 'published' AND published_at IS NOT NULL AND topic = ${topic}
@@ -202,7 +234,7 @@ export async function listPostsByTopic(topic: string): Promise<Post[]> {
   return rows.map(articleFromRow);
 }
 
-export async function listIssueMeta(): Promise<Issue[]> {
+async function listIssueMetaFresh(): Promise<Issue[]> {
   const [rows, posts] = await Promise.all([rawIssueRows(), listPostMeta()]);
   const stored = rows.map(issueFromRow);
   const ids = new Set(stored.map((issue) => issue.id));
@@ -214,17 +246,17 @@ export async function listIssueMeta(): Promise<Issue[]> {
   ].sort((a, b) => b.id.localeCompare(a.id));
 }
 
-export async function listPublishedIssues() {
+async function listPublishedIssuesFresh() {
   const [posts, issues] = await Promise.all([listPublishedPosts(), listIssueMeta()]);
   return journalIssues(posts, issues);
 }
 
-export async function getPublishedIssue(id: string) {
+async function getPublishedIssueFresh(id: string) {
   const issues = await listPublishedIssues();
   return id === "current" ? (issues[0] ?? null) : (issues.find((issue) => issue.id === id) ?? null);
 }
 
-export async function saveIssue(input: Issue, postIds: string[]) {
+async function saveIssueWrite(input: Issue, postIds: string[]) {
   const sql = db();
   const [posts, issues] = await Promise.all([listPostMeta(), listIssueMeta()]);
   if (
@@ -330,7 +362,7 @@ export async function searchPosts(query: string): Promise<Post[]> {
   return rows.map(articleFromRow);
 }
 
-export async function savePost(
+async function savePostWrite(
   input: Omit<Post, "readingTime" | "updatedAt" | "createdAt" | "publishedAt"> & {
     createdAt?: string;
     publishedAt?: string | null;
@@ -457,7 +489,7 @@ export async function savePost(
   return { ...meta, content: input.content };
 }
 
-export async function deletePost(id: string) {
+async function deletePostWrite(id: string) {
   const sql = db();
   await sql`DELETE FROM articles WHERE id = ${id}`;
   const home = await getHomeSettings();
@@ -513,7 +545,7 @@ export async function unsubscribeByToken(token: string) {
   return rows.length > 0;
 }
 
-export async function getHomeSettings(): Promise<HomeSettings> {
+async function getHomeSettingsFresh(): Promise<HomeSettings> {
   const sql = db();
   const rows = (await sql`SELECT source, post_ids FROM home_settings WHERE singleton = true LIMIT 1`) as Row[];
   if (!rows[0]) return DEFAULT_HOME;
@@ -523,7 +555,7 @@ export async function getHomeSettings(): Promise<HomeSettings> {
   };
 }
 
-export async function saveHomeSettings(input: HomeSettings): Promise<HomeSettings> {
+async function saveHomeSettingsWrite(input: HomeSettings): Promise<HomeSettings> {
   const published = await listPublishedPosts();
   const allowed = new Set(published.map((post) => post.id));
   const postIds = [...new Set(input.postIds)].filter((id) => allowed.has(id)).slice(0, 5);
@@ -538,7 +570,7 @@ export async function saveHomeSettings(input: HomeSettings): Promise<HomeSetting
   return next;
 }
 
-export async function getHomeSlides(): Promise<Post[]> {
+async function getHomeSlidesFresh(): Promise<Post[]> {
   const [settings, published] = await Promise.all([getHomeSettings(), listPublishedPosts()]);
   if (settings.source === "latest" || settings.postIds.length === 0) {
     return published.slice(0, 5);
@@ -549,7 +581,7 @@ export async function getHomeSlides(): Promise<Post[]> {
     .slice(0, 5);
 }
 
-export async function listTopics(): Promise<Topic[]> {
+async function listTopicsFresh(): Promise<Topic[]> {
   const sql = db();
   const rows = (await sql`SELECT slug, name, description, sort_order
     FROM topics ORDER BY COALESCE(sort_order, 0), name`) as Row[];
@@ -561,12 +593,12 @@ export async function listTopics(): Promise<Topic[]> {
   }));
 }
 
-export async function getTopic(slug: string) {
+async function getTopicFresh(slug: string) {
   const topics = await listTopics();
   return topics.find((topic) => topic.slug === slug);
 }
 
-export async function saveTopic(input: { slug?: string; name: string; description: string }) {
+async function saveTopicWrite(input: { slug?: string; name: string; description: string }) {
   const topics = await listTopics();
   const name = input.name.trim();
   const description = input.description.trim();
@@ -594,7 +626,7 @@ export async function saveTopic(input: { slug?: string; name: string; descriptio
   return nextTopic;
 }
 
-export async function deleteTopic(slug: string) {
+async function deleteTopicWrite(slug: string) {
   const [topics, posts] = await Promise.all([listTopics(), listPostMeta()]);
   if (posts.some((post) => post.topic === slug)) {
     throw new Error("Move or delete the articles in this topic first.");
@@ -643,3 +675,22 @@ export async function getDashboardStats() {
     topics: topics.length,
   };
 }
+
+export const listPostMeta = cachedRead("listPostMeta", listPostMetaFresh);
+export const getPost = cachedRead("getPost", getPostFresh);
+export const getPostBySlug = cachedRead("getPostBySlug", getPostBySlugFresh);
+export const listPublishedPosts = cachedRead("listPublishedPosts", listPublishedPostsFresh);
+export const listPostsByTopic = cachedRead("listPostsByTopic", listPostsByTopicFresh);
+export const listIssueMeta = cachedRead("listIssueMeta", listIssueMetaFresh);
+export const listPublishedIssues = cachedRead("listPublishedIssues", listPublishedIssuesFresh);
+export const getPublishedIssue = cachedRead("getPublishedIssue", getPublishedIssueFresh);
+export const getHomeSettings = cachedRead("getHomeSettings", getHomeSettingsFresh);
+export const getHomeSlides = cachedRead("getHomeSlides", getHomeSlidesFresh);
+export const listTopics = cachedRead("listTopics", listTopicsFresh);
+export const getTopic = cachedRead("getTopic", getTopicFresh);
+export const saveIssue = afterWrite(saveIssueWrite);
+export const savePost = afterWrite(savePostWrite);
+export const deletePost = afterWrite(deletePostWrite);
+export const saveHomeSettings = afterWrite(saveHomeSettingsWrite);
+export const saveTopic = afterWrite(saveTopicWrite);
+export const deleteTopic = afterWrite(deleteTopicWrite);
